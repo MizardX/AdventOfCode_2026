@@ -2,8 +2,7 @@ mod solutions;
 
 use advent_of_code_2026::{YEAR, input_path, parse_day};
 use iced::{
-    Element, Task,
-    widget::{button, column, container, scrollable, text, text_input},
+    Element, Task, widget::{self, button, column, container, row, scrollable, text, text_input},
 };
 use solutions::Answer;
 use std::fs;
