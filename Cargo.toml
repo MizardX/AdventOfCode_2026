@@ -1,0 +1,10 @@
+[package]
+name = "advent-of-code-2026"
+version = "0.1.0"
+edition = "2024"
+default-run = "advent-of-code-2026"
+
+[dependencies]
+iced = { version = "0.14", default-features = false, features = ["thread-pool", "tiny-skia", "wayland", "x11"] }
+reqwest = { version = "0.13", features = ["blocking"] }
+tempfile = "3"
