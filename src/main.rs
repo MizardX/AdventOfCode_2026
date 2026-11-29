@@ -92,10 +92,10 @@ mod tests {
         assert!(app.day.is_running());
 
         let _ = app.update(Message::Day(solutions::Message::Day01(
-            day_01::Message::PartOneFinished(Ok((
-                String::from("Puzzle input"),
+            day_01::Message::PartOneFinished((
                 Ok(String::from("First answer")),
-            ))),
+                String::from("Puzzle input"),
+            )),
         )));
         assert!(app.day.is_running());
 

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use crate::day_01::{Day01, Message};
 use crate::solutions::DayUi;
 
@@ -15,31 +17,32 @@ fn first_part_result_is_available_while_second_part_runs() {
     ] {
         let mut day = Day01 {
             running: false,
-            answers: [
-                Some(Ok(String::from("Old first answer"))),
-                Some(Ok(String::from("Old second answer"))),
-            ],
+            answer1: Some(Ok(String::from("Old first answer"))),
+            answer2: Some(Ok(String::from("Old second answer"))),
             input_error: Some(String::from("Previous input error")),
         };
 
         let _ = day.update(Message::Run);
         assert!(day.is_running());
-        assert_eq!(day.answers, [None, None]);
+        assert_eq!(day.answer1, None);
+        assert_eq!(day.answer2, None);
         assert_eq!(day.input_error, None);
 
-        let next = day.update(Message::PartOneFinished(Ok((
-            String::from("Puzzle input"),
+        let next = day.update(Message::PartOneFinished((
             first.clone(),
-        ))));
+            String::from("Puzzle input"),
+        )));
 
         assert!(day.is_running());
-        assert_eq!(day.answers, [Some(first.clone()), None]);
+        assert_eq!(day.answer1, Some(first.clone()));
+        assert_eq!(day.answer2, None);
         assert_eq!(next.units(), 1);
 
         let _ = day.update(Message::PartTwoFinished(second.clone()));
 
         assert!(!day.is_running());
-        assert_eq!(day.answers, [Some(first), Some(second)]);
+        assert_eq!(day.answer1, Some(first));
+        assert_eq!(day.answer2, Some(second));
     }
 }
 
@@ -49,11 +52,12 @@ fn input_error_finishes_the_day_ui() {
     let _ = day.update(Message::Run);
     let error = String::from("Could not read input/day_01.txt");
 
-    let next = day.update(Message::PartOneFinished(Err(error.clone())));
+    let next = day.update(Message::InputParsed(Err(error.clone())));
 
     assert!(!day.is_running());
     assert_eq!(day.input_error, Some(error));
-    assert_eq!(day.answers, [None, None]);
+    assert_eq!(day.answer1, None);
+    assert_eq!(day.answer2, None);
     assert_eq!(next.units(), 0);
 }
 
