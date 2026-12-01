@@ -1,14 +1,12 @@
 use crate::solutions::DayUi;
 use advent_of_code_2026::input_path;
-use iced::{
-    Element, Task,
-    widget::{button, column, text},
-};
-use std::{fs, time::Duration};
+use iced::widget::{button, column, text, text_input};
+use iced::{Element, Task};
+use std::fs;
 
-type Input = String;
+type Input = Vec<usize>;
 type InputError = String;
-type Answer = String;
+type Answer = usize;
 type RunError = String;
 
 #[derive(Default)]
@@ -65,7 +63,10 @@ impl DayUi for Day01 {
             }
             Message::PartOneFinished((answer, input)) => {
                 self.answer1 = Some(answer);
-                return Task::perform(async move { part_two(&input).await }, Message::PartTwoFinished);
+                return Task::perform(
+                    async move { part_two(&input).await },
+                    Message::PartTwoFinished,
+                );
             }
             Message::PartTwoFinished(answer) => {
                 self.answer2 = Some(answer);
@@ -117,25 +118,53 @@ fn answer_view<'a>(
     label: &'static str,
     answer: Option<&'a Result<Answer, RunError>>,
 ) -> Element<'a, Message> {
-    let output = match answer {
-        Some(Ok(answer)) => text(answer),
-        Some(Err(error)) => text(format!("Error: {error}")),
-        None => text("Pending..."),
+    let output: Element<_> = match answer {
+        Some(Ok(answer)) => text_input("Answer", &format!("{answer}")).into(),
+        Some(Err(error)) => text(format!("Error: {error}")).into(),
+        None => text("Pending...").into(),
     };
     column![text(label).size(22), output].spacing(4).into()
 }
 
-async fn parse_input(input: String) -> Result<Input, Input> {
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    Ok(input)
+async fn parse_input(input: String) -> Result<Input, String> {
+    input
+        .lines()
+        .map(|l| l.parse::<usize>())
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| input)
 }
 
-async fn part_one(_input: &str) -> Result<Answer, InputError> {
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    Ok(String::from("test"))
+async fn part_one(input: &[usize]) -> Result<Answer, InputError> {
+    let mut counts = [0; 1000];
+    for &id in input {
+        counts[id] += 1;
+    }
+    let mut ids = (0..1000).collect::<Vec<usize>>();
+    let (_, _, &mut ref top3) = ids.select_nth_unstable_by_key(996, |&id| counts[id]);
+    let &[gizmos, contraptions, apparatuses] = top3 else {
+        unreachable!()
+    };
+    Ok(gizmos * contraptions * apparatuses)
 }
 
-async fn part_two(_input: &str) -> Result<Answer, InputError> {
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    Ok(String::from("test"))
+async fn part_two(input: &[usize]) -> Result<Answer, InputError> {
+    let mut counts = [0; 1000];
+    for &id in input {
+        counts[id] += 1;
+    }
+    let mut ids = (0..1000).collect::<Vec<usize>>();
+    let zeros = ids.iter().filter(|&&id| counts[id] == 0).count();
+    let low = ids
+        .select_nth_unstable_by_key(zeros + 3, |&id| counts[id])
+        .0;
+    let low = if zeros == 0 {
+        low
+    } else {
+        low.select_nth_unstable_by_key(zeros - 1, |&id| counts[id])
+            .2
+    };
+    let &mut [thingamabobs, thingamajigs, screws] = low else {
+        unreachable!()
+    };
+    Ok(thingamabobs * thingamajigs * screws)
 }

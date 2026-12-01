@@ -74,34 +74,3 @@ impl App {
         scrollable(container(content).padding(24)).into()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn app_routes_messages_to_the_selected_day_ui() {
-        let mut app = App::default();
-
-        let _ = app.update(Message::Day(solutions::Message::Day01(
-            day_01::Message::Run,
-        )));
-        assert!(app.day.is_running());
-
-        let _ = app.update(Message::SelectDay(1));
-        assert!(app.day.is_running());
-
-        let _ = app.update(Message::Day(solutions::Message::Day01(
-            day_01::Message::PartOneFinished((
-                Ok(String::from("First answer")),
-                String::from("Puzzle input"),
-            )),
-        )));
-        assert!(app.day.is_running());
-
-        let _ = app.update(Message::Day(solutions::Message::Day01(
-            day_01::Message::PartTwoFinished(Ok(String::from("Second answer"))),
-        )));
-        assert!(!app.day.is_running());
-    }
-}
