@@ -84,4 +84,5 @@ pub(crate) use register_days;
 
 register_days! {
     Day01 => crate::day_01::Day01,
+    Day02 => crate::day_02::Day02,
 }
