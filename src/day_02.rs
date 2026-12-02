@@ -3,6 +3,7 @@ use advent_of_code_2026::input_path;
 use iced::futures::FutureExt;
 use iced::widget::{button, column, text, text_input};
 use iced::{Element, Task};
+use std::fmt::NumBuffer;
 use std::fs;
 use std::panic::AssertUnwindSafe;
 
@@ -147,7 +148,10 @@ fn answer_view<'a>(
     answer: Option<&'a Result<Answer, RunError>>,
 ) -> Element<'a, Message> {
     let output: Element<_> = match answer {
-        Some(Ok(answer)) => text_input("Answer", &format!("{answer}")).into(),
+        Some(Ok(answer)) => {
+            let mut buf = NumBuffer::new();
+            text_input("Answer", answer.format_into(&mut buf)).into()
+        }
         Some(Err(error)) => text(format!("Error: {error}")).into(),
         None => text("Pending...").into(),
     };
