@@ -86,4 +86,5 @@ register_days! {
     Day01 => crate::day_01::Day01,
     Day02 => crate::day_02::Day02,
     Day03 => crate::day_03::Day03,
+    Day04 => crate::day_04::Day04,
 }
