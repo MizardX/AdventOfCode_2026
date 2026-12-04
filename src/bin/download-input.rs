@@ -49,9 +49,10 @@ fn download(day: u8) -> Result<Vec<u8>, Box<dyn Error>> {
         .map_err(|error| format!("Could not read AOC_SESSION_ID: {error}"))?;
     let session = session.trim();
     // Session id should be a hexadecimal string
-    if session.is_empty() || !session.bytes().all(|b: u8| b.is_ascii_hexdigit())
-    {
-        return Err("AOC_SESSION_ID must contain the session cookie value, a hexadecimal string.".into());
+    if session.is_empty() || !session.bytes().all(|b: u8| b.is_ascii_hexdigit()) {
+        return Err(
+            "AOC_SESSION_ID must contain the session cookie value, a hexadecimal string.".into(),
+        );
     }
 
     let mut cookie = HeaderValue::from_str(&format!("session={session}"))

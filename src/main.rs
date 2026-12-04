@@ -1,79 +1,136 @@
-mod day_01;
-mod day_02;
-mod day_03;
-mod day_04;
-
-mod solutions;
+use advent_of_code_2026::{input_path, parse_day};
+use std::{
+    env,
+    error::Error,
+    fmt::Display,
+    fs,
+    io::{self, ErrorKind, Write},
+    path::Path,
+    process::ExitCode,
+};
 
 #[cfg(test)]
-mod day_ui_tests;
+mod cli_tests;
 
-use advent_of_code_2026::YEAR;
-use iced::{
-    Element, Task,
-    widget::{button, column, container, row, scrollable, text},
-};
-use solutions::{Day, all_days};
+const USAGE: &str = "Usage: advent-of-code-2026 [day]\nOmit day to run all registered days.";
 
-fn main() -> iced::Result {
-    iced::application(App::default, App::update, App::view)
-        .title(|_: &App| format!("Advent of Code {YEAR}"))
-        .run()
+type RunResult<T> = Result<T, Box<dyn Error>>;
+type DayRunner = fn(String, &Path, &mut dyn Write) -> RunResult<()>;
+trait InputReader {
+    fn read(&self, path: &Path) -> io::Result<String>;
 }
 
-#[derive(Default)]
-struct App {
-    day: Day,
+struct FileReader;
+
+impl InputReader for FileReader {
+    fn read(&self, path: &Path) -> io::Result<String> {
+        fs::read_to_string(path)
+    }
 }
 
-#[derive(Debug, Clone)]
-enum Message {
-    SelectDay(u8),
-    Day(solutions::Message),
+struct Runner<Reader = FileReader> {
+    reader: Reader,
 }
 
-impl App {
-    fn update(&mut self, message: Message) -> Task<Message> {
-        match message {
-            Message::SelectDay(day) => {
-                if !self.day.is_running()
-                    && day != self.day.number()
-                    && let Some(day) = solutions::for_day(day)
-                {
-                    self.day = day;
-                }
-            }
-            Message::Day(message) => return self.day.update(message).map(Message::Day),
+impl Default for Runner {
+    fn default() -> Self {
+        Self { reader: FileReader }
+    }
+}
+
+pub(crate) trait Day {
+    type Input;
+    type ParseError: Display;
+
+    fn parse_input(input: String) -> Result<Self::Input, Self::ParseError>;
+    fn part_one(input: &Self::Input) -> Result<usize, String>;
+    fn part_two(input: &Self::Input) -> Result<usize, String>;
+}
+
+macro_rules! register_days {
+    ($($number:literal => $module:ident),+ $(,)?) => {
+        $(mod $module;)+
+
+        const DAYS: &[(u8, DayRunner)] = &[
+            $(($number, solve_day::<$module::Solution>),)+
+        ];
+    };
+}
+
+register_days! {
+    1 => day_01,
+    2 => day_02,
+    3 => day_03,
+    4 => day_04,
+}
+
+fn main() -> ExitCode {
+    match Runner::default().run(env::args().skip(1), &mut io::stdout(), &mut io::stderr()) {
+        Ok(status) => status,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
         }
-        Task::none()
+    }
+}
+
+impl<Reader: InputReader> Runner<Reader> {
+    fn run(
+        &self,
+        mut args: impl Iterator<Item = String>,
+        out: &mut impl Write,
+        err: &mut impl Write,
+    ) -> RunResult<ExitCode> {
+        let day = match (args.next(), args.next()) {
+            (Some(arg), None) if arg == "--help" || arg == "-h" => {
+                writeln!(out, "{USAGE}")?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            (None, None) => return self.run_all(out, err),
+            (Some(arg), None) => parse_day(&arg)?,
+            _ => return Err(USAGE.into()),
+        };
+
+        let &(_, solve) = DAYS
+            .iter()
+            .find(|&&(number, _)| number == day)
+            .ok_or_else(|| format!("No solution registered for day {day}."))?;
+        self.run_day(day, solve, out)?;
+        Ok(ExitCode::SUCCESS)
     }
 
-    fn view(&self) -> Element<'_, Message> {
-        let day = self.day.number();
-        let mut days = column![text("Choose a day")].spacing(6);
-        let all_days = all_days().collect::<Vec<_>>();
-        for row in all_days.chunks(5) {
-            let mut buttons = row![].spacing(6);
-            for &number in row {
-                let select = button(text(number.to_string()).center())
-                    .width(48)
-                    .style(if number == day {
-                        button::primary
-                    } else {
-                        button::secondary
-                    })
-                    .on_press_maybe((!self.day.is_running()).then_some(Message::SelectDay(number)));
-                buttons = buttons.push(select);
+    fn run_all(&self, out: &mut impl Write, err: &mut impl Write) -> RunResult<ExitCode> {
+        let mut status = ExitCode::SUCCESS;
+        for &(day, solve) in DAYS {
+            writeln!(out, "== Day {day} ==")?;
+            if let Err(error) = self.run_day(day, solve, out) {
+                writeln!(err, "Day {day}: {error}")?;
+                status = ExitCode::FAILURE;
             }
-            days = days.push(buttons);
+            writeln!(out)?;
         }
-        let content = column![
-            text(format!("Advent of Code {YEAR}")).size(32),
-            days,
-            self.day.view().map(Message::Day),
-        ]
-        .spacing(12);
-
-        scrollable(container(content).padding(24)).into()
+        Ok(status)
     }
+
+    fn run_day(&self, day: u8, solve: DayRunner, out: &mut impl Write) -> RunResult<()> {
+        let path = input_path(day);
+        let input = self.reader.read(&path).map_err(|error| {
+            let mut message = format!("Could not read {}: {error}", path.display());
+            if error.kind() == ErrorKind::NotFound {
+                message.push_str(&format!("\nRun: cargo run --bin download-input -- {day}"));
+            }
+            message
+        })?;
+        solve(input, &path, out)
+    }
+}
+
+fn solve_day<D: Day>(input: String, path: &Path, out: &mut dyn Write) -> RunResult<()> {
+    let input = D::parse_input(input)
+        .map_err(|error| format!("Could not parse {}: {error}", path.display()))?;
+    let answer = D::part_one(&input).map_err(|error| format!("Part 1: {error}"))?;
+    writeln!(out, "Part 1: {answer}")?;
+    let answer = D::part_two(&input).map_err(|error| format!("Part 2: {error}"))?;
+    writeln!(out, "Part 2: {answer}")?;
+    Ok(())
 }
