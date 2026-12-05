@@ -1,51 +1,75 @@
+use thiserror::Error;
+
 use crate::Day;
-use std::convert::Infallible;
 
 pub(crate) struct Solution;
 
-const COLORS: [u8; 6] = *b"roygbv";
-const COLOR_LOOKUP: [usize; 26] = {
-    let mut lookup = [usize::MAX; 26];
-    let mut i = 0;
-    while i < COLORS.len() {
-        lookup[(COLORS[i] - b'a') as usize] = i;
-        i += 1;
-    }
-    lookup
-};
-const DIST: [usize; 36] = {
-    let mut dist = [0; 36];
-    let mut i = 0;
-    while i < 6 {
-        let mut j = 0;
-        while j < 6 {
-            dist[i * 6 + j] = (j + 11 - i) % 6 + 1;
-            j += 1;
-        }
-        i += 1;
-    }
-    dist
-};
+#[derive(Debug, Error)]
+pub enum ParseError {
+    #[error("Syntax error")]
+    SyntaxError,
+}
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Color {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Violet,
+}
+
+impl Color {
+    fn value(self) -> u8 {
+        match self {
+            Self::Red => 0,
+            Self::Orange => 1,
+            Self::Yellow => 2,
+            Self::Green => 3,
+            Self::Blue => 4,
+            Self::Violet => 5,
+        }
+    }
+
+    fn dist(self, other: Self) -> u8 {
+        if self == other {
+            6
+        } else {
+            (other.value() + 6 - self.value()) % 6
+        }
+    }
+}
+
+impl TryFrom<u8> for Color {
+    type Error = ParseError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        Ok(match value {
+            b'r' => Self::Red,
+            b'o' => Self::Orange,
+            b'y' => Self::Yellow,
+            b'g' => Self::Green,
+            b'b' => Self::Blue,
+            b'v' => Self::Violet,
+            _ => return Err(ParseError::SyntaxError),
+        })
+    }
+}
 impl Day for Solution {
-    type Input = Vec<u8>;
-    type ParseError = Infallible;
+    type Input = Vec<Color>;
+    type ParseError = ParseError;
     type Answer = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
-        Ok(input.into_bytes())
+        input.trim_ascii().bytes().map(Color::try_from).collect()
     }
 
     fn part_one(input: &Self::Input) -> Result<usize, String> {
-        let mut prev = b'r';
+        let mut prev = Color::Red;
         let mut total = 0;
         for &ch in input {
-            if !ch.is_ascii_lowercase() {
-                continue;
-            }
-            let from = COLOR_LOOKUP[(prev - b'a') as usize];
-            let to = COLOR_LOOKUP[(ch - b'a') as usize];
-            total += DIST[from * 6 + to];
+            total += prev.dist(ch) as usize;
             prev = ch;
         }
         Ok(total)
@@ -54,19 +78,23 @@ impl Day for Solution {
     fn part_two(input: &Self::Input) -> Result<usize, String> {
         let mut counts = [0; 6];
         for &ch in input {
-            if !ch.is_ascii_lowercase() {
-                continue;
-            }
-            let color_index = COLOR_LOOKUP[(ch - b'a') as usize];
+            let color_index = ch.value() as usize;
             counts[color_index] += 1;
         }
-        let mut prev = 0;
+        let mut prev = Color::Red;
         let mut steps = 0;
-        for i in [0, 5, 4, 3, 2, 1] {
-            let count = counts[i];
+        for color in [
+            Color::Red,
+            Color::Violet,
+            Color::Blue,
+            Color::Green,
+            Color::Yellow,
+            Color::Orange,
+        ] {
+            let count = counts[color.value() as usize];
             if count > 0 {
-                steps += DIST[prev * 6 + i] + 6 * (count - 1);
-                prev = i;
+                steps += prev.dist(color) as usize + 6 * (count - 1);
+                prev = color;
             }
         }
         Ok(steps) // > 5819
