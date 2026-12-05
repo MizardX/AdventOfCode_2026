@@ -110,6 +110,7 @@ impl fmt::Display for Color {
 impl Day for Solution {
     type Input = Vec<Pattern>;
     type ParseError = ColorError;
+    type Answer = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.lines().map(|line| line.parse()).collect()

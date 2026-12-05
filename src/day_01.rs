@@ -6,6 +6,8 @@ pub(crate) struct Solution;
 impl Day for Solution {
     type Input = Vec<usize>;
     type ParseError = ParseIntError;
+    type Answer = usize;
+    
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.lines().map(str::parse).collect()
