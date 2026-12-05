@@ -1,50 +1,55 @@
 use crate::Day;
 use std::num::ParseIntError;
 
-pub(crate) struct Solution;
+pub struct Solution;
 
 impl Day for Solution {
-    type Input = Vec<usize>;
+    type Input = Vec<u16>;
     type ParseError = ParseIntError;
-    type Answer = usize;
-    
+    type Answer = u32;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.lines().map(str::parse).collect()
     }
 
-    fn part_one(input: &Self::Input) -> Result<usize, String> {
-        let mut counts = [0; 1000];
+    fn part_one(input: &Self::Input) -> Result<u32, String> {
+        let mut counts = [0_u32; 1000];
         for &id in input {
-            counts[id] += 1;
+            counts[id as usize] += 1;
         }
-        let mut ids = (0..1000).collect::<Vec<usize>>();
-        let (_, _, &mut ref top3) = ids.select_nth_unstable_by_key(996, |&id| counts[id]);
+        let mut ids = (0..1000).collect::<Vec<u16>>();
+        let (_, _, &mut ref top3) = ids.select_nth_unstable_by_key(996, |&id| counts[id as usize]);
         let &[gizmos, contraptions, apparatuses] = top3 else {
             unreachable!()
         };
-        Ok(gizmos * contraptions * apparatuses)
+        Ok(gizmos as u32 * contraptions as u32 * apparatuses as u32)
     }
 
-    fn part_two(input: &Self::Input) -> Result<usize, String> {
-        let mut counts = [0; 1000];
+    fn part_two(input: &Self::Input) -> Result<u32, String> {
+        let mut counts = [0_u16; 1000];
+        let mut zeros = 1000;
         for &id in input {
-            counts[id] += 1;
+            let count = &mut counts[id as usize];
+            *count += 1;
+            if *count == 1 {
+                zeros -= 1;
+            }
         }
-        let mut ids = (0..1000).collect::<Vec<usize>>();
-        let zeros = ids.iter().filter(|&&id| counts[id] == 0).count();
-        let low = ids
-            .select_nth_unstable_by_key(zeros + 3, |&id| counts[id])
-            .0;
-        let low = if zeros == 0 {
-            low
+        let mut ids = (0..1000).collect::<Vec<u16>>();
+        let nonzero = if zeros == 0 {
+            &mut ids
         } else {
-            low.select_nth_unstable_by_key(zeros - 1, |&id| counts[id])
-                .2
+            let (_, _, nonzero) =
+                ids.select_nth_unstable_by_key(zeros - 1, |&id| counts[id as usize]);
+            nonzero
         };
-        let &mut [thingamabobs, thingamajigs, screws] = low else {
-            unreachable!()
+        if nonzero.len() < 3 {
+            return Err("Not enough unique items".into());
+        }
+        let (low3, _, _) = nonzero.select_nth_unstable_by_key(3, |&id| counts[id as usize]);
+        let &mut [thingamabobs, thingamajigs, screws] = low3 else {
+            return Err("Math error".into());
         };
-        Ok(thingamabobs * thingamajigs * screws)
+        Ok(thingamabobs as u32 * thingamajigs as u32 * screws as u32)
     }
 }
