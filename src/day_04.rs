@@ -11,19 +11,15 @@ pub struct Pattern(pub Vec<Color>);
 impl Pattern {
     fn shortest_instructions(&self) -> usize {
         let len = self.0.len();
-        let mut pattern = Vec::with_capacity(len);
         'next_len: for chunk_len in 1..len {
-            pattern.fill(Color::Unknown);
-            pattern.push(Color::Unknown);
-            for chunk in self.0.chunks(chunk_len) {
-                for (a, &b) in pattern.iter_mut().zip(chunk) {
-                    if b == Color::Unknown {
-                        continue;
-                    }
-                    if *a == Color::Unknown {
-                        *a = b;
-                    } else if *a != b {
-                        continue 'next_len;
+            for start in 0..chunk_len {
+                let mut pat = Color::Unknown;
+                for &color in self.0[start..].iter().step_by(chunk_len) {
+                    match (pat, color) {
+                        (_, Color::Unknown) => (),
+                        (Color::Unknown, _) => pat = color,
+                        (a, b) if a == b => (),
+                        _ => continue 'next_len,
                     }
                 }
             }
