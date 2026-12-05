@@ -1,6 +1,6 @@
 use advent_of_code_2026::{DAYS, DayRunner, InputReader, RunResult, input_path, parse_day};
-use std::io::{self, ErrorKind, Write};
-use std::path::Path;
+use std::io::{self, ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
@@ -10,7 +10,13 @@ struct FileReader;
 
 impl InputReader for FileReader {
     fn read(&self, path: &Path) -> io::Result<String> {
-        fs::read_to_string(path)
+        if path == "-" {
+            let mut buf = String::new();
+            std::io::stdin().read_to_string(&mut buf)?;
+            Ok(buf)
+        } else {
+            fs::read_to_string(path)
+        }
     }
 }
 
@@ -41,13 +47,13 @@ impl<Reader: InputReader> Runner<Reader> {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> RunResult<ExitCode> {
-        let day = match (args.next(), args.next()) {
+        let (day, filename) = match (args.next(), args.next()) {
             (Some(arg), None) if arg == "--help" || arg == "-h" => {
                 writeln!(out, "{USAGE}")?;
                 return Ok(ExitCode::SUCCESS);
             }
             (None, None) => return self.run_all(out, err),
-            (Some(arg), None) => parse_day(&arg)?,
+            (Some(arg), filename) => (parse_day(&arg)?, filename),
             _ => return Err(USAGE.into()),
         };
 
@@ -55,7 +61,7 @@ impl<Reader: InputReader> Runner<Reader> {
             .iter()
             .find(|&&(number, _)| number == day)
             .ok_or_else(|| format!("No solution registered for day {day}."))?;
-        self.run_day(day, solve, out)?;
+        self.run_day(day, solve, filename, out)?;
         Ok(ExitCode::SUCCESS)
     }
 
@@ -63,7 +69,7 @@ impl<Reader: InputReader> Runner<Reader> {
         let mut status = ExitCode::SUCCESS;
         for &(day, solve) in DAYS {
             writeln!(out, "== Day {day} ==")?;
-            if let Err(error) = self.run_day(day, solve, out) {
+            if let Err(error) = self.run_day(day, solve, None, out) {
                 writeln!(err, "Day {day}: {error}")?;
                 status = ExitCode::FAILURE;
             }
@@ -72,11 +78,18 @@ impl<Reader: InputReader> Runner<Reader> {
         Ok(status)
     }
 
-    fn run_day(&self, day: u8, solve: DayRunner, out: &mut impl Write) -> RunResult<()> {
-        let path = input_path(day);
+    fn run_day(
+        &self,
+        day: u8,
+        solve: DayRunner,
+        input_file: Option<String>,
+        out: &mut impl Write,
+    ) -> RunResult<()> {
+        let has_input = input_file.is_some();
+        let path = input_file.map_or_else(|| input_path(day), PathBuf::from);
         let input = self.reader.read(&path).map_err(|error| {
             let mut message = format!("Could not read {}: {error}", path.display());
-            if error.kind() == ErrorKind::NotFound {
+            if error.kind() == ErrorKind::NotFound && !has_input {
                 message.push_str(&format!("\nRun: cargo run --bin download-input -- {day}"));
             }
             message
