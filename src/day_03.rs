@@ -88,6 +88,7 @@ impl TryFrom<u8> for Tile {
 impl Day for Solution {
     type Input = Grid<Tile>;
     type ParseError = GridError<TileError>;
+    type Answer = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.parse()

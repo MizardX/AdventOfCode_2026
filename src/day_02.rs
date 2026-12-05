@@ -30,6 +30,7 @@ const DIST: [usize; 36] = {
 impl Day for Solution {
     type Input = Vec<u8>;
     type ParseError = Infallible;
+    type Answer = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         Ok(input.into_bytes())
