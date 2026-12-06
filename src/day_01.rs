@@ -6,13 +6,14 @@ pub struct Solution;
 impl Day for Solution {
     type Input = Vec<u16>;
     type ParseError = ParseIntError;
-    type Answer = u32;
+    type Answer1 = u32;
+    type Answer2 = u32;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.lines().map(str::parse).collect()
     }
 
-    fn part_one(input: &Self::Input) -> Result<u32, String> {
+    fn part_one(input: &Self::Input) -> Result<Self::Answer1, String> {
         let mut counts = [0_u32; 1000];
         for &id in input {
             counts[id as usize] += 1;
@@ -25,7 +26,7 @@ impl Day for Solution {
         Ok(gizmos as u32 * contraptions as u32 * apparatuses as u32)
     }
 
-    fn part_two(input: &Self::Input) -> Result<u32, String> {
+    fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
         let mut counts = [0_u16; 1000];
         let mut zeros = 1000;
         for &id in input {

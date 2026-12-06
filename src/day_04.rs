@@ -110,17 +110,18 @@ impl fmt::Display for Color {
 impl Day for Solution {
     type Input = Vec<Pattern>;
     type ParseError = ColorError;
-    type Answer = usize;
+    type Answer1 = usize;
+    type Answer2 = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.lines().map(|line| line.parse()).collect()
     }
 
-    fn part_one(input: &Self::Input) -> Result<usize, String> {
+    fn part_one(input: &Self::Input) -> Result<Self::Answer1, String> {
         Ok(input.iter().map(Pattern::shortest_instructions).sum())
     }
 
-    fn part_two(input: &Self::Input) -> Result<usize, String> {
+    fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
         let combined = Pattern::combine(input);
         Ok(combined.shortest_instructions())
     }

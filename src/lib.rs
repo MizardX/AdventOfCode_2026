@@ -45,12 +45,13 @@ pub type RunResult<T> = Result<T, Box<dyn Error>>;
 
 pub trait Day {
     type Input;
-    type ParseError: Display;
-    type Answer: Display;
+    type ParseError: Error;
+    type Answer1: Display;
+    type Answer2: Display;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError>;
-    fn part_one(input: &Self::Input) -> Result<Self::Answer, String>;
-    fn part_two(input: &Self::Input) -> Result<Self::Answer, String>;
+    fn part_one(input: &Self::Input) -> Result<Self::Answer1, String>;
+    fn part_two(input: &Self::Input) -> Result<Self::Answer2, String>;
 }
 
 pub fn solve_day<D: Day>(input: String, path: &Path, out: &mut dyn Write) -> RunResult<()> {

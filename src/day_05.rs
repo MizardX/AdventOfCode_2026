@@ -172,17 +172,18 @@ impl fmt::Display for ButtonSet {
 impl Day for Solution {
     type Input = ButtonSet;
     type ParseError = ParseError;
-    type Answer = u64;
+    type Answer1 = u64;
+    type Answer2 = u64;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.parse()
     }
 
-    fn part_one(input: &Self::Input) -> Result<u64, String> {
+    fn part_one(input: &Self::Input) -> Result<Self::Answer1, String> {
         Ok(input.sum_of_presses(3))
     }
 
-    fn part_two(input: &Self::Input) -> Result<u64, String> {
+    fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
         Ok(input.sum_of_presses(9999))
     }
 }

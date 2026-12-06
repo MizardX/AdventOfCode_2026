@@ -88,13 +88,14 @@ impl TryFrom<u8> for Tile {
 impl Day for Solution {
     type Input = Grid<Tile>;
     type ParseError = GridError<TileError>;
-    type Answer = usize;
+    type Answer1 = usize;
+    type Answer2 = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.parse()
     }
 
-    fn part_one(input: &Self::Input) -> Result<usize, String> {
+    fn part_one(input: &Self::Input) -> Result<Self::Answer1, String> {
         let mut count = 0;
         for start_row in 0..input.rows {
             for start_col in 0..input.cols {
@@ -119,7 +120,7 @@ impl Day for Solution {
         Ok(count) // < 10886
     }
 
-    fn part_two(input: &Self::Input) -> Result<usize, String> {
+    fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
         let mut count = 0;
         for first_row in 0..input.rows {
             for first_col in 0..input.cols {

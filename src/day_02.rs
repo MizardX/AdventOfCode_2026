@@ -59,13 +59,14 @@ impl TryFrom<u8> for Color {
 impl Day for Solution {
     type Input = Vec<Color>;
     type ParseError = ParseError;
-    type Answer = usize;
+    type Answer1 = usize;
+    type Answer2 = usize;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.trim_ascii().bytes().map(Color::try_from).collect()
     }
 
-    fn part_one(input: &Self::Input) -> Result<usize, String> {
+    fn part_one(input: &Self::Input) -> Result<Self::Answer1, String> {
         let mut prev = Color::Red;
         let mut total = 0;
         for &ch in input {
@@ -75,7 +76,7 @@ impl Day for Solution {
         Ok(total)
     }
 
-    fn part_two(input: &Self::Input) -> Result<usize, String> {
+    fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
         let mut counts = [0; 6];
         for &ch in input {
             let color_index = ch.value() as usize;
