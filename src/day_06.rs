@@ -2,6 +2,7 @@ use crate::Day;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
+use std::hash::Hash;
 use std::num::ParseIntError;
 use std::ops::{Add, Div, Mul, Sub};
 use std::str::FromStr;
@@ -11,20 +12,16 @@ pub struct Solution;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Vec2 {
-    x: i16,
-    y: i16,
+    x: i32,
+    y: i32,
 }
 
 impl Vec2 {
-    const fn new(x: i16, y: i16) -> Self {
+    const fn new(x: i32, y: i32) -> Self {
         Self { x, y }
     }
 
-    const fn from_unsigned(x: u16, y: u16) -> Self {
-        Self::new(x.cast_signed(), y.cast_signed())
-    }
-
-    const fn cross(self, v: Self) -> i16 {
+    const fn cross(self, v: Self) -> i32 {
         self.x * v.y - self.y * v.x
     }
 }
@@ -49,20 +46,20 @@ impl Sub for Vec2 {
     }
 }
 
-impl Mul<i16> for Vec2 {
+impl Mul<i32> for Vec2 {
     type Output = Self;
 
-    fn mul(mut self, rhs: i16) -> Self::Output {
+    fn mul(mut self, rhs: i32) -> Self::Output {
         self.x *= rhs;
         self.y *= rhs;
         self
     }
 }
 
-impl Div<i16> for Vec2 {
+impl Div<i32> for Vec2 {
     type Output = Self;
 
-    fn div(mut self, rhs: i16) -> Self::Output {
+    fn div(mut self, rhs: i32) -> Self::Output {
         assert_eq!(self.x % rhs, 0);
         assert_eq!(self.y % rhs, 0);
         self.x /= rhs;
@@ -80,7 +77,6 @@ impl Display for Vec2 {
 #[derive(Debug, Clone)]
 pub struct Node {
     id: u16,
-    pos: Option<Vec2>,
     neighbors: Vec<usize>,
 }
 
@@ -88,7 +84,6 @@ impl Node {
     fn new(id: u16) -> Self {
         Self {
             id,
-            pos: None,
             neighbors: Vec::with_capacity(4),
         }
     }
@@ -98,12 +93,16 @@ impl Node {
     }
 }
 
+pub struct Input {
+    graph: Graph,
+    node_pos: [Vec2; 3],
+    target_node_id: u16,
+}
+
 #[derive(Debug, Clone)]
 pub struct Graph {
     lookup: HashMap<u16, usize>,
     nodes: Vec<Node>,
-    node_pos: [Vec2; 3],
-    target_node_id: u16,
 }
 
 impl Graph {
@@ -111,8 +110,6 @@ impl Graph {
         Self {
             lookup: HashMap::new(),
             nodes: Vec::new(),
-            node_pos: [Vec2::new(47, 30), Vec2::new(29, 59), Vec2::new(56, 35)],
-            target_node_id: 2026,
         }
     }
 
@@ -121,19 +118,9 @@ impl Graph {
         Some(&self.nodes[index])
     }
 
-    pub fn node_mut(&mut self, id: u16) -> Option<&mut Node> {
-        let &index = self.lookup.get(&id)?;
-        Some(&mut self.nodes[index])
-    }
-
     pub fn neighbors(&self, id: u16) -> Option<impl Iterator<Item = u16>> {
         let node = self.node(id)?;
         Some(node.neighbors.iter().map(|&index| self.nodes[index].id))
-    }
-
-    pub fn degree(&self, id: u16) -> Option<usize> {
-        let node = self.node(id)?;
-        Some(node.degree())
     }
 
     pub fn get_nodes(&self) -> impl IntoIterator<Item = &Node> {
@@ -187,20 +174,24 @@ impl FromStr for Graph {
 }
 
 impl Day for Solution {
-    type Input = Graph;
+    type Input = Input;
     type ParseError = ParseError;
     type Answer1 = u16;
     type Answer2 = Vec2;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
-        input.parse()
+        Ok(Input {
+            graph: input.parse()?,
+            node_pos: [Vec2::new(47, 30), Vec2::new(29, 59), Vec2::new(56, 35)],
+            target_node_id: 2026,
+        })
     }
 
     fn part_one(input: &Self::Input) -> Result<Self::Answer1, String> {
         let mut closed = HashSet::new();
         let mut edge = HashSet::new();
         let mut pending = HashSet::new();
-        for node in input.get_nodes() {
+        for node in input.graph.get_nodes() {
             if node.degree() < 4 {
                 pending.insert(node.id);
             }
@@ -210,6 +201,7 @@ impl Day for Solution {
             (edge, pending) = (pending, edge);
             for &id in edge.iter() {
                 for neighbor in input
+                    .graph
                     .neighbors(id)
                     .ok_or_else(|| format!("Could not find node {id}"))?
                 {
@@ -227,119 +219,76 @@ impl Day for Solution {
     }
 
     fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
-        let mut graph = input.clone();
-        let mut closed = HashSet::new();
-        let mut pending = Vec::new();
-        let mut edge = Vec::new();
-        let mut diagonal_index = 0;
-        // pick any corner (degree 2) to start
-        for node in graph.get_nodes() {
-            if node.degree() == 2 {
-                pending.push(node.id);
-                break;
-            }
-        }
-        if pending.is_empty() {
-            return Err("Could not find a corner node to start with".to_string());
-        }
-        while !pending.is_empty() {
-            closed.extend(edge.drain(..)); // union_with + clear
-            (edge, pending) = (pending, edge);
-            let first = edge
-                .first()
-                .copied()
-                .expect("We just checked that this is not empty");
+        let corners = input
+            .graph
+            .get_nodes()
+            .into_iter()
+            .filter_map(|n| (n.degree() == 2).then_some(n.id))
+            .collect::<Vec<_>>();
+        let first_coner = corners[0];
+        let mut positions = vec![Vec2::new(0, 0); 2027];
+        bfs(
+            first_coner,
+            |id| input.graph.neighbors(id).unwrap(),
+            |id, dist| positions[id as usize].x = dist as i32,
+        );
+        let second_corner = corners[1..]
+            .iter()
+            .copied()
+            .min_by_key(|&id| positions[id as usize].x)
+            .unwrap();
+        bfs(
+            second_corner,
+            |id| input.graph.neighbors(id).unwrap(),
+            |id, dist| positions[id as usize].y = dist as i32,
+        );
 
-            // position of first node in diagonal
-            let y = (diagonal_index - (edge.len() as u16 - 1)) / 2;
-            graph
-                .node_mut(first)
-                .ok_or_else(|| format!("Could not find node {first}"))?
-                .pos = Some(Vec2::from_unsigned(diagonal_index - y, y));
-
-            // start with the edge or corner node for the first node,
-            // for the first diagonal, pick an order of the neighbors from the first node
-            let neighbors: Vec<_> = graph
-                .neighbors(first)
-                .ok_or_else(|| format!("Could not find neighbors of node {first}"))?
-                .filter(|&id| !closed.contains(&id))
-                .collect();
-            if neighbors.is_empty() {
-                // Last diagonal has no neighbors we haven't alreayd visited. We can stop.
-                break;
-            }
-            let mut prev_pedning = neighbors
-                .iter()
-                .copied()
-                .find(|&id| matches!(graph.degree(id), Some(2 | 3)))
-                .ok_or_else(|| {
-                    format!("Could not find edge or corner neighbor of node {first} (#1)")
-                })?;
-            pending.push(prev_pedning);
-            if neighbors.len() > 1 {
-                // Increasing diagonal has two neighbors of the first node.
-                let next_pending = neighbors
-                    .iter()
-                    .copied()
-                    .find(|&id| id != prev_pedning)
-                    .ok_or_else(|| {
-                        format!("Could not find edge or corner neighbor of node {first} (#2)")
-                    })?;
-                pending.push(next_pending);
-                prev_pedning = next_pending;
-            } // else: Decreasing diagonla has only one neighbor, which we have already handeled
-
-            // walk the diagonal in order,
-            for (&edge_node, offset) in edge[1..].iter().zip(1..) {
-                // calculate position of node
-                let y = (diagonal_index - (edge.len() as u16 - 1)) / 2 + offset;
-                graph
-                    .node_mut(edge_node)
-                    .ok_or_else(|| format!("Could not find node {first} (#3)"))?
-                    .pos = Some(Vec2::from_unsigned(diagonal_index - y, y));
-
-                // and build the next diagonal
-                let neighbors: Vec<_> = graph
-                    .neighbors(edge_node)
-                    .ok_or_else(|| format!("Could not find neighbors of node {edge_node} (#4)"))?
-                    .filter(|&id| !closed.contains(&id) && id != prev_pedning)
-                    .collect();
-                let Some(next_pending) = neighbors.iter().copied().next() else {
-                    // End of a decreasing diagonal. We can go to the next diagonal
-                    break;
-                };
-                pending.push(next_pending);
-                prev_pedning = next_pending;
-            }
-            diagonal_index += 1;
-        }
         // determine the linear transformation to put nodes 1, 2, 3 in specified positons
-        let mut grid_positions = [Vec2::new(0, 0); 3];
-        for (id, pos) in [1, 2, 3].into_iter().zip(&mut grid_positions) {
-            *pos = graph
-                .node(id)
-                .ok_or_else(|| format!("Could not find node {id}"))?
-                .pos
-                .ok_or_else(|| format!("Node {id} has no position"))?;
-        }
+        let grid_positions = [positions[1], positions[2], positions[3]];
 
         // project the target node into the new coordinate system
-        let target = graph
-            .node(graph.target_node_id)
-            .ok_or_else(|| format!("Could not find node {}", graph.target_node_id))?
-            .pos
-            .ok_or_else(|| format!("Node {} has no position", graph.target_node_id))?;
+        let target = positions[input.target_node_id as usize];
         let direction1 = grid_positions[1] - grid_positions[0];
         let direction2 = grid_positions[2] - grid_positions[0];
         let target_direction = target - grid_positions[0];
         let determinant = direction1.cross(direction2);
         let target_offset_1 = target_direction.cross(direction2);
         let target_offset_2 = direction1.cross(target_direction);
-        let result = (graph.node_pos[0] * determinant
-            + (graph.node_pos[1] - graph.node_pos[0]) * target_offset_1
-            + (graph.node_pos[2] - graph.node_pos[0]) * target_offset_2)
+        let result = (input.node_pos[0] * determinant
+            + (input.node_pos[1] - input.node_pos[0]) * target_offset_1
+            + (input.node_pos[2] - input.node_pos[0]) * target_offset_2)
             / determinant;
         Ok(result)
+    }
+}
+
+fn bfs<T, F, N, S>(start: T, mut get_neighbors: F, mut save_distance: S)
+where
+    T: Hash + Eq + Copy,
+    F: FnMut(T) -> N,
+    N: IntoIterator<Item = T>,
+    S: FnMut(T, usize),
+{
+    let mut closed = HashSet::<T>::new();
+    let mut edge = Vec::new();
+    let mut pending = vec![start];
+    let mut dist = 0;
+    while !pending.is_empty() {
+        closed.extend(edge.drain(..));
+        (edge, pending) = (pending, edge);
+        for &node in &edge {
+            save_distance(node, dist);
+            for neighor in get_neighbors(node) {
+                if closed.contains(&neighor)
+                    || edge.contains(&neighor)
+                    || pending.contains(&neighor)
+                {
+                    continue;
+                }
+                pending.push(neighor);
+            }
+        }
+        dist += 1;
     }
 }
 
@@ -356,21 +305,21 @@ mod tests {
         const CENTERS: [u16; 1] = [6];
         let parsed = Solution::parse_input(EXAMPLE_1.to_string()).unwrap();
         for corner in CORNERS {
-            if let Some(node) = parsed.node(corner) {
+            if let Some(node) = parsed.graph.node(corner) {
                 assert_eq!(node.degree(), 2, "Node {corner} is a corner");
             } else {
                 panic!("Corner node {corner} is not found");
             }
         }
         for edge in EDGES {
-            if let Some(node) = parsed.node(edge) {
+            if let Some(node) = parsed.graph.node(edge) {
                 assert_eq!(node.degree(), 3, "Node {edge} is an edge");
             } else {
                 panic!("Edge node {edge} is not found");
             }
         }
         for center in CENTERS {
-            if let Some(node) = parsed.node(center) {
+            if let Some(node) = parsed.graph.node(center) {
                 assert_eq!(node.degree(), 4, "Node {center} is a center");
             } else {
                 panic!("Center node {center} is not found");
