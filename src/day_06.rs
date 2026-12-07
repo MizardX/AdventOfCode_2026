@@ -1,78 +1,13 @@
 use crate::Day;
+use crate::utils::Vec2;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
-use std::fmt::Display;
 use std::hash::Hash;
 use std::num::ParseIntError;
-use std::ops::{Add, Div, Mul, Sub};
 use std::str::FromStr;
 use thiserror::Error;
 
 pub struct Solution;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Vec2 {
-    x: i32,
-    y: i32,
-}
-
-impl Vec2 {
-    const fn new(x: i32, y: i32) -> Self {
-        Self { x, y }
-    }
-
-    const fn cross(self, v: Self) -> i32 {
-        self.x * v.y - self.y * v.x
-    }
-}
-
-impl Add for Vec2 {
-    type Output = Self;
-
-    fn add(mut self, rhs: Self) -> Self::Output {
-        self.x += rhs.x;
-        self.y += rhs.y;
-        self
-    }
-}
-
-impl Sub for Vec2 {
-    type Output = Self;
-
-    fn sub(mut self, rhs: Self) -> Self::Output {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
-        self
-    }
-}
-
-impl Mul<i32> for Vec2 {
-    type Output = Self;
-
-    fn mul(mut self, rhs: i32) -> Self::Output {
-        self.x *= rhs;
-        self.y *= rhs;
-        self
-    }
-}
-
-impl Div<i32> for Vec2 {
-    type Output = Self;
-
-    fn div(mut self, rhs: i32) -> Self::Output {
-        assert_eq!(self.x % rhs, 0);
-        assert_eq!(self.y % rhs, 0);
-        self.x /= rhs;
-        self.y /= rhs;
-        self
-    }
-}
-
-impl Display for Vec2 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{},{}", self.x, self.y)
-    }
-}
 
 #[derive(Debug, Clone)]
 pub struct Node {

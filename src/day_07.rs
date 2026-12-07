@@ -1,80 +1,11 @@
 use crate::Day;
+use crate::utils::{GeoError, Vec2};
 use std::collections::HashMap;
-use std::fmt::{Debug, Display};
+use std::fmt::Debug;
 use std::num::ParseIntError;
-use std::ops::{Add, Div, Mul, Sub};
 use std::str::FromStr;
 
 pub struct Solution;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Vec2 {
-    x: i32,
-    y: i32,
-}
-
-impl Vec2 {
-    const fn new(x: i32, y: i32) -> Self {
-        Self { x, y }
-    }
-}
-
-impl Add for Vec2 {
-    type Output = Self;
-
-    fn add(mut self, rhs: Self) -> Self::Output {
-        self.x += rhs.x;
-        self.y += rhs.y;
-        self
-    }
-}
-
-impl Sub for Vec2 {
-    type Output = Self;
-
-    fn sub(mut self, rhs: Self) -> Self::Output {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
-        self
-    }
-}
-
-impl Mul<i32> for Vec2 {
-    type Output = Self;
-
-    fn mul(mut self, rhs: i32) -> Self::Output {
-        self.x *= rhs;
-        self.y *= rhs;
-        self
-    }
-}
-
-impl Div<i32> for Vec2 {
-    type Output = Self;
-
-    fn div(mut self, rhs: i32) -> Self::Output {
-        assert_eq!(self.x % rhs, 0);
-        assert_eq!(self.y % rhs, 0);
-        self.x /= rhs;
-        self.y /= rhs;
-        self
-    }
-}
-
-impl Display for Vec2 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{},{}", self.x, self.y)
-    }
-}
-
-impl FromStr for Vec2 {
-    type Err = ParseError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let (x, y) = s.split_once(',').ok_or(ParseError::SyntaxError)?;
-        Ok(Self::new(x.parse()?, y.parse()?))
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction {
@@ -278,6 +209,8 @@ pub enum ParseError {
     MissingShowel,
     #[error(transparent)]
     InvalidNumber(#[from] ParseIntError),
+    #[error(transparent)]
+    GeoError(#[from] GeoError),
 }
 
 impl Day for Solution {

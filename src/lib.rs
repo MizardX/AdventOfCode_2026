@@ -4,6 +4,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod utils;
+
 pub const YEAR: u16 = 2026;
 pub const LAST_DAY: u8 = 25;
 

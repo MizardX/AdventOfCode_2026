@@ -1,0 +1,67 @@
+use std::ops::{Index, IndexMut};
+use std::str::FromStr;
+
+#[derive(Debug, Clone)]
+pub struct Grid<T> {
+    data: Vec<T>,
+    cols: usize,
+    rows: usize,
+}
+
+impl<T> Grid<T> {
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+    pub fn cols(&self) -> usize {
+        self.cols
+    }
+}
+
+impl<T> Index<(usize, usize)> for Grid<T> {
+    type Output = T;
+
+    fn index(&self, (row, col): (usize, usize)) -> &Self::Output {
+        assert!(col < self.cols);
+        assert!(row < self.rows);
+        &self.data[row * self.cols + col]
+    }
+}
+
+impl<T> IndexMut<(usize, usize)> for Grid<T> {
+    fn index_mut(&mut self, (row, col): (usize, usize)) -> &mut Self::Output {
+        assert!(col < self.cols);
+        assert!(row < self.rows);
+        &mut self.data[row * self.cols + col]
+    }
+}
+
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum GridError<T> {
+    #[error("Irregular size")]
+    SizeError,
+    #[error(transparent)]
+    TileError(#[from] T),
+}
+
+impl<T> FromStr for Grid<T>
+where
+    T: TryFrom<u8>,
+{
+    type Err = GridError<T::Error>;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let cols = s.lines().next().unwrap().len();
+        let mut rows = 0;
+        let mut data = Vec::with_capacity(cols * cols); // Assume square
+        for line in s.lines() {
+            if line.len() != cols {
+                return Err(GridError::SizeError);
+            }
+            rows += 1;
+            for ch in line.bytes() {
+                data.push(ch.try_into()?);
+            }
+        }
+        Ok(Self { data, rows, cols })
+    }
+}
