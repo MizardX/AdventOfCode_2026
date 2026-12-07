@@ -1,4 +1,4 @@
-use advent_of_code_2026::{YEAR, input_path, parse_day};
+use aoc2026_core::{YEAR, input_path, parse_day};
 use reqwest::{
     StatusCode,
     blocking::Client,

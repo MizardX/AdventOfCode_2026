@@ -12,8 +12,10 @@ nonzero status if any day failed. To run just one day, pass its number:
 cargo run -- 1
 ```
 
-The runner reads `input/day_01.txt` for Day 1 and prints the Part 1 and Part 2
-answers as they finish. You can place your puzzle input in `input/` manually
+The runner reads `input/day_01.txt` for Day 1 and prints the parse time and the
+Part 1 and Part 2 answers with their run times. To override the input for a
+single day, pass a file path (`cargo run -- 1 example.txt`) or `-` for standard
+input (`cargo run -- 1 -`). You can place your puzzle input in `input/` manually
 or download it by setting `AOC_SESSION_ID` to your Advent of Code `session`
 cookie value (without the `session=` prefix) and running:
 

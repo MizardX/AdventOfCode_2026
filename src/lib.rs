@@ -62,7 +62,7 @@ pub fn solve_day<D: Day>(input: String, path: &Path, out: &mut dyn Write) -> Run
     let parse_duration = parse_start.elapsed();
     let input =
         input_result.map_err(|error| format!("Could not parse {}: {error}", path.display()))?;
-    println!("Parse: {parse_duration:?}");
+    writeln!(out, "Parse: {parse_duration:?}")?;
     let part1_start = Instant::now();
     let answer_result = D::part_one(&input);
     let part1_duration = part1_start.elapsed();

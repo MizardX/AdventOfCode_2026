@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 default-run = "advent-of-code-2026"
 
+[lib]
+name = "aoc2026_core"
+
 [dependencies]
 reqwest = { version = "0.13", features = ["blocking"] }
 tempfile = "3"

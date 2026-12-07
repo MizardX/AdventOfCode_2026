@@ -1,10 +1,10 @@
-use advent_of_code_2026::{DAYS, DayRunner, InputReader, RunResult, input_path, parse_day};
+use aoc2026_core::{DAYS, DayRunner, InputReader, RunResult, input_path, parse_day};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
-const USAGE: &str = "Usage: advent-of-code-2026 [day]\nOmit day to run all registered days.";
+const USAGE: &str = "Usage: advent-of-code-2026 [day [input-file]]\nOmit day to run all registered days. Use - to read from stdin.";
 
 struct FileReader;
 
@@ -47,13 +47,13 @@ impl<Reader: InputReader> Runner<Reader> {
         out: &mut impl Write,
         err: &mut impl Write,
     ) -> RunResult<ExitCode> {
-        let (day, filename) = match (args.next(), args.next()) {
-            (Some(arg), None) if arg == "--help" || arg == "-h" => {
+        let (day, filename) = match (args.next(), args.next(), args.next()) {
+            (Some(arg), None, None) if arg == "--help" || arg == "-h" => {
                 writeln!(out, "{USAGE}")?;
                 return Ok(ExitCode::SUCCESS);
             }
-            (None, None) => return self.run_all(out, err),
-            (Some(arg), filename) => (parse_day(&arg)?, filename),
+            (None, None, None) => return self.run_all(out, err),
+            (Some(arg), filename, None) => (parse_day(&arg)?, filename),
             _ => return Err(USAGE.into()),
         };
 
@@ -134,15 +134,31 @@ mod tests {
         }
     }
 
+    fn assert_timed_line(line: Option<&str>, prefix: &str, suffix: &str) {
+        let duration = line.and_then(|line| line.strip_circumfix(prefix, suffix));
+        assert!(
+            duration.is_some_and(|duration| !duration.is_empty()),
+            "Expected {prefix}<duration>{suffix}, got {line:?}"
+        );
+    }
+
+    fn assert_answers(lines: &mut std::str::Lines<'_>, part_one: &str, part_two: &str) {
+        assert_timed_line(lines.next(), "Parse: ", "");
+        assert_timed_line(lines.next(), &format!("Part 1: {part_one} ("), ")");
+        assert_timed_line(lines.next(), &format!("Part 2: {part_two} ("), ")");
+    }
+
     #[test]
     fn prints_both_answers_for_the_requested_day() {
-        for (day, file, input, expected) in [
-            ("3", "day_03.txt", "##\n##\n", "Part 1: 1\nPart 2: 1\n"),
-            ("4", "day_04.txt", "rgbrgbrgbr\n", "Part 1: 3\nPart 2: 3\n"),
+        for (day, file, input, part_one, part_two) in [
+            ("3", "day_03.txt", "##\n##\n", "1", "1"),
+            ("4", "day_04.txt", "rgbrgbrgbr\n", "3", "3"),
         ] {
             let (result, out, err) = run(&[day], MemoryReader(&[(file, input)]));
             assert_eq!(result.unwrap(), ExitCode::SUCCESS);
-            assert_eq!(out, expected);
+            let mut lines = out.lines();
+            assert_answers(&mut lines, part_one, part_two);
+            assert_eq!(lines.next(), None);
             assert!(err.is_empty());
         }
     }
@@ -169,15 +185,23 @@ mod tests {
             ]),
         );
 
-        let expected = concat!(
-            "== Day 1 ==\nPart 1: 120\nPart 2: 6\n\n",
-            "== Day 2 ==\nPart 1: 6\nPart 2: 6\n\n",
-            "== Day 3 ==\nPart 1: 1\nPart 2: 1\n\n",
-            "== Day 4 ==\nPart 1: 3\nPart 2: 3\n\n",
-        );
-        assert!(out.starts_with(expected), "{out}");
+        let mut lines = out.lines();
+        for (day, part_one, part_two) in
+            [(1, "120", "6"), (2, "6", "6"), (3, "1", "1"), (4, "3", "3")]
+        {
+            assert_eq!(lines.next(), Some(format!("== Day {day} ==").as_str()));
+            assert_answers(&mut lines, part_one, part_two);
+            assert_eq!(lines.next(), Some(""));
+        }
+        let remaining_days = &DAYS[4..];
+        for &(day, _) in remaining_days {
+            assert_eq!(lines.next(), Some(format!("== Day {day} ==").as_str()));
+            assert_eq!(lines.next(), Some(""));
+            assert!(err.contains(&format!("Day {day}: Could not read")), "{err}");
+        }
+        assert_eq!(lines.next(), None);
         let status = result.unwrap();
-        if out == expected {
+        if remaining_days.is_empty() {
             assert_eq!(status, ExitCode::SUCCESS);
             assert!(err.is_empty());
         } else {
@@ -189,22 +213,21 @@ mod tests {
     fn runs_later_days_when_earlier_input_is_missing() {
         let (result, out, err) = run(&[], MemoryReader(&[("day_04.txt", "rgbrgbrgbr\n")]));
         assert_eq!(result.unwrap(), ExitCode::FAILURE);
-        assert!(out.starts_with(concat!(
-            "== Day 1 ==\n\n== Day 2 ==\n\n== Day 3 ==\n\n",
-            "== Day 4 ==\nPart 1: 3\nPart 2: 3\n\n",
-        )));
+        let mut lines = out.lines();
         for day in 1..=3 {
+            assert_eq!(lines.next(), Some(format!("== Day {day} ==").as_str()));
+            assert_eq!(lines.next(), Some(""));
             assert!(err.contains(&format!("Day {day}: Could not read")), "{err}");
         }
+        assert_eq!(lines.next(), Some("== Day 4 =="));
+        assert_answers(&mut lines, "3", "3");
+        assert_eq!(lines.next(), Some(""));
     }
 
     #[test]
     fn rejects_invalid_arguments() {
         for (args, expected) in [
-            (
-                &["1", "2"][..],
-                "Usage: advent-of-code-2026 [day]\nOmit day to run all registered days.",
-            ),
+            (&["1", "input.txt", "extra"][..], USAGE),
             (&["26"][..], "Enter a day from 1 to 25."),
         ] {
             let (result, out, err) = run(args, UnexpectedRead);
