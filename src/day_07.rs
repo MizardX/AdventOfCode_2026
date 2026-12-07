@@ -198,8 +198,8 @@ impl Input {
         let mut result = vec![None; self.names.len()];
         'row: for row in &matrix {
             let mut nonzero_col = None;
-            for col in 0..self.names.len() {
-                if row[col].abs() > f32::EPSILON {
+            for (col, &value) in row[0..self.names.len()].iter().enumerate() {
+                if value.abs() > f32::EPSILON {
                     if nonzero_col.is_some() {
                         continue 'row;
                     }
@@ -216,7 +216,7 @@ impl Input {
     }
 }
 
-fn row_reduce(matrix: &mut Vec<Vec<f32>>, variable_count: usize) {
+fn row_reduce(matrix: &mut [Vec<f32>], variable_count: usize) {
     if matrix.is_empty() {
         return;
     }
@@ -255,15 +255,15 @@ fn row_reduce(matrix: &mut Vec<Vec<f32>>, variable_count: usize) {
         }
 
         normalized_pivot.copy_from_slice(&matrix[pivot_row]);
-        for row in 0..row_count {
-            if row == pivot_row || matrix[row][col].abs() < f32::EPSILON {
+        for (row_ix, row) in matrix.iter_mut().enumerate() {
+            if row_ix == pivot_row || row[col].abs() < f32::EPSILON {
                 continue;
             }
-            let factor = matrix[row][col];
-            for (value, &pivot_value) in matrix[row].iter_mut().zip(&normalized_pivot) {
+            let factor = row[col];
+            for (value, &pivot_value) in row.iter_mut().zip(&normalized_pivot) {
                 *value -= factor * pivot_value;
             }
-            matrix[row][col] = 0.0;
+            row[col] = 0.0;
         }
 
         pivot_row += 1;
