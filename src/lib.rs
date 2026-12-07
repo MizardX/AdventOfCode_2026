@@ -24,6 +24,7 @@ register_days! {
     4 => day_04,
     5 => day_05,
     6 => day_06,
+    7 => day_07,
 }
 
 pub fn parse_day(value: &str) -> Result<u8, &'static str> {
