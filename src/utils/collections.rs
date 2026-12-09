@@ -9,11 +9,43 @@ pub struct Grid<T> {
 }
 
 impl<T> Grid<T> {
+    pub fn new(cols: usize, rows: usize) -> Self
+    where
+        T: Default,
+    {
+        Self {
+            data: (0..rows * cols).map(|_| Default::default()).collect(),
+            cols,
+            rows,
+        }
+    }
+
     pub fn rows(&self) -> usize {
         self.rows
     }
     pub fn cols(&self) -> usize {
         self.cols
+    }
+
+    pub fn map<F, Tnew>(&self, mut proj: F) -> Grid<Tnew>
+    where
+        F: FnMut(usize, usize, &T) -> Tnew,
+    {
+        let mut result = Vec::with_capacity(self.data.len());
+        for (y, row) in self.data.chunks(self.cols).enumerate() {
+            for (x, tile) in row.iter().enumerate() {
+                result.push(proj(x, y, tile));
+            }
+        }
+        Grid {
+            data: result,
+            cols: self.cols,
+            rows: self.rows,
+        }
+    }
+
+    pub fn iter_rows(&self) -> impl Iterator<Item = &[T]> {
+        self.data.chunks(self.cols)
     }
 }
 
