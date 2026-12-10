@@ -1,5 +1,5 @@
 use crate::Day;
-use crate::utils::Vec2;
+use crate::utils::{Vec2, bfs};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
@@ -194,36 +194,6 @@ impl Day for Solution {
             + (input.node_pos[2] - input.node_pos[0]) * target_offset_2)
             / determinant;
         Ok(result)
-    }
-}
-
-fn bfs<T, F, N, S>(start: T, mut get_neighbors: F, mut save_distance: S)
-where
-    T: Hash + Eq + Copy,
-    F: FnMut(T) -> N,
-    N: IntoIterator<Item = T>,
-    S: FnMut(T, usize),
-{
-    let mut closed = HashSet::<T>::new();
-    let mut edge = Vec::new();
-    let mut pending = vec![start];
-    let mut dist = 0;
-    while !pending.is_empty() {
-        closed.extend(edge.drain(..));
-        (edge, pending) = (pending, edge);
-        for &node in &edge {
-            save_distance(node, dist);
-            for neighor in get_neighbors(node) {
-                if closed.contains(&neighor)
-                    || edge.contains(&neighor)
-                    || pending.contains(&neighor)
-                {
-                    continue;
-                }
-                pending.push(neighor);
-            }
-        }
-        dist += 1;
     }
 }
 

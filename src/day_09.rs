@@ -1,3 +1,4 @@
+#![expect(unused)]
 use std::str::FromStr;
 
 use crate::Day;
