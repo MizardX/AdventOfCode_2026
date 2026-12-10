@@ -2,7 +2,6 @@ use crate::Day;
 use crate::utils::{Vec2, bfs};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
-use std::hash::Hash;
 use std::num::ParseIntError;
 use std::str::FromStr;
 use thiserror::Error;
@@ -164,8 +163,8 @@ impl Day for Solution {
         let mut positions = vec![Vec2::new(0, 0); 2027];
         bfs(
             first_coner,
-            |id| input.graph.neighbors(id).unwrap(),
-            |id, dist| positions[id as usize].x = dist as i32,
+            |&id| input.graph.neighbors(id).unwrap(),
+            |&id, dist| positions[id as usize].x = dist as i32,
         );
         let second_corner = corners[1..]
             .iter()
@@ -174,8 +173,8 @@ impl Day for Solution {
             .unwrap();
         bfs(
             second_corner,
-            |id| input.graph.neighbors(id).unwrap(),
-            |id, dist| positions[id as usize].y = dist as i32,
+            |&id| input.graph.neighbors(id).unwrap(),
+            |&id, dist| positions[id as usize].y = dist as i32,
         );
 
         // determine the linear transformation to put nodes 1, 2, 3 in specified positons

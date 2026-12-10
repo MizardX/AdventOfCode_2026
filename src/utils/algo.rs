@@ -4,10 +4,10 @@ use std::hash::Hash;
 
 pub fn bfs<T, F, N, S>(start: T, mut get_neighbors: F, mut save_distance: S)
 where
-    T: Hash + Eq + Copy,
-    F: FnMut(T) -> N,
+    T: Hash + Eq,
+    F: FnMut(&T) -> N,
     N: IntoIterator<Item = T>,
-    S: FnMut(T, usize),
+    S: FnMut(&T, u32),
 {
     let mut closed = HashSet::<T>::new();
     let mut edge = Vec::new();
@@ -16,7 +16,7 @@ where
     while !pending.is_empty() {
         closed.extend(edge.drain(..));
         (edge, pending) = (pending, edge);
-        for &node in &edge {
+        for node in &edge {
             save_distance(node, dist);
             for neighor in get_neighbors(node) {
                 if closed.contains(&neighor)
