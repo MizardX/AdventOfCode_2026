@@ -117,16 +117,17 @@ impl Input {
         Ok(product)
     }
 
-    fn group_path_length(grid: &Grid<Tile>, robots: &[(Pos, Pos)]) -> Option<u32> {
+    fn group_path_length(grid: &Grid<Tile>, robots: &[(Pos, Pos)]) -> Option<u64> {
         fn step((r, c): Pos, (dr, dc): Delta, grid: &Grid<Tile>) -> Option<Pos> {
             let r1 = r.checked_add_signed(dr)?;
             let c1 = c.checked_add_signed(dc)?;
             (r1 < grid.rows() && c1 < grid.cols() && grid[(r1, c1)].is_passable())
                 .then_some((r1, c1))
         }
+        let goals = robots.iter().map(|&(_, goal)| goal).collect::<Vec<_>>();
         astar(
             robots.iter().map(|&(start, _)| start).collect::<Vec<_>>(),
-            robots.iter().map(|&(_, goal)| goal).collect(),
+            |robots| robots.iter().all(|&(r, c)| grid[(r, c)] == Tile::Shelter),
             |robots| {
                 [(-1_isize, 0_isize), (0, -1), (1, 0), (0, 1)]
                     .into_iter()
@@ -138,13 +139,13 @@ impl Input {
                     })
                     .collect::<Vec<_>>()
             },
-            |robots, goals| {
+            |robots| {
                 robots
                     .iter()
                     .zip(goals.iter())
                     .map(|(&r, &g)| r.0.abs_diff(g.0) + r.1.abs_diff(g.1))
                     .max()
-                    .unwrap() as u32
+                    .unwrap() as u64
             },
         )
     }

@@ -34,8 +34,8 @@ where
 
 #[derive(Copy, Clone)]
 struct State<T> {
-    f_score: u32,
-    g_score: u32,
+    f_score: u64,
+    g_score: u64,
     position: T,
 }
 
@@ -59,39 +59,40 @@ impl<T> PartialEq for State<T> {
     }
 }
 
-pub fn astar<N, F, I, H>(start: N, goal: N, mut get_neighbors: F, mut heuristic: H) -> Option<u32>
+pub fn astar<N, Q, F, I, H>(start: N, is_goal: Q, mut get_neighbors: F, mut heuristic: H) -> Option<u64>
 where
     N: Eq + Hash + Clone,
+    Q: Fn(&N) -> bool,
     F: FnMut(&N) -> I,
     I: IntoIterator<Item = N>,
-    H: FnMut(&N, &N) -> u32,
+    H: FnMut(&N) -> u64,
 {
     let mut open_set = BinaryHeap::new();
-    let mut g_scores: HashMap<N, u32> = HashMap::new();
+    let mut g_scores: HashMap<N, u64> = HashMap::new();
 
     g_scores.insert(start.clone(), 0);
     open_set.push(Reverse(State {
-        f_score: heuristic(&start, &goal),
+        f_score: heuristic(&start),
         g_score: 0,
         position: start,
     }));
 
     while let Some(Reverse(current)) = open_set.pop() {
-        if current.position == goal {
+        if is_goal(&current.position) {
             return Some(current.g_score);
         }
 
-        if current.g_score > *g_scores.get(&current.position).unwrap_or(&u32::MAX) {
+        if current.g_score > *g_scores.get(&current.position).unwrap_or(&u64::MAX) {
             continue;
         }
 
         // Only passable neighbors are returned by the callback
         for next in get_neighbors(&current.position) {
             let tentative_g = current.g_score + 1;
-            if tentative_g < *g_scores.get(&next).unwrap_or(&u32::MAX) {
+            if tentative_g < *g_scores.get(&next).unwrap_or(&u64::MAX) {
                 g_scores.insert(next.clone(), tentative_g);
                 open_set.push(Reverse(State {
-                    f_score: tentative_g + heuristic(&next, &goal),
+                    f_score: tentative_g + heuristic(&next),
                     g_score: tentative_g,
                     position: next,
                 }));
