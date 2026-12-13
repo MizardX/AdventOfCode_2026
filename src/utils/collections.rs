@@ -112,3 +112,49 @@ where
         Ok(())
     }
 }
+
+#[derive(Debug, Clone, Copy)]
+struct UFNode {
+    parent: usize,
+    size: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct UnionFind {
+    nodes: Vec<UFNode>,
+    root_count: usize,
+}
+
+impl UnionFind {
+    pub fn new(size: usize) -> Self {
+        Self {
+            nodes: (0..size).map(|parent| UFNode { parent, size: 1 }).collect(),
+            root_count: size,
+        }
+    }
+
+    pub fn find_root(&mut self, mut node: usize) -> usize {
+        let mut parent = self.nodes[node].parent;
+        while node != parent {
+            let grand_parent = self.nodes[parent].parent;
+            self.nodes[node].parent = grand_parent;
+            parent = self.nodes[node].parent;
+        }
+        node
+    }
+
+    pub fn union(&mut self, node1: usize, node2: usize) -> bool {
+        let mut node1 = self.find_root(node1);
+        let mut node2 = self.find_root(node2);
+        if node1 == node2 {
+            return false;
+        }
+        if self.nodes[node1].size < self.nodes[node2].size {
+            (node1, node2) = (node2, node1);
+        }
+        self.nodes[node2].parent = node1;
+        self.nodes[node1].size += self.nodes[node2].size;
+        self.root_count -= 1;
+        true
+    }
+}

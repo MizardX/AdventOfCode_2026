@@ -3,7 +3,7 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use crate::Day;
-use crate::utils::{Grid, GridError};
+use crate::utils::{Grid, GridError, UnionFind};
 
 pub struct Solution;
 
@@ -145,13 +145,17 @@ impl Input {
                 }
             }
         }
+        Ok(Self::grid_cost(&grid))
+    }
+
+    fn grid_cost(grid: &Grid<Tile>) -> usize {
         let mut cost = 0;
         for (r, row) in grid.iter_rows().enumerate() {
             for (c, tile) in row.iter().enumerate() {
                 cost += tile.cost() * (1 + r + c * 1000);
             }
         }
-        Ok(cost)
+        cost
     }
 
     fn try_place_tile(grid: &Grid<Tile>, (r, c): (usize, usize)) -> Option<Tile> {
@@ -198,6 +202,76 @@ impl Input {
                 _ => return None,
             },
         )
+    }
+
+    fn advanced_repair(&self) -> Result<usize, String> {
+        let mut grid = self.grid.clone();
+        let mut queue = Vec::new();
+        let rows = grid.rows();
+        let cols = grid.cols();
+        let mut groups = UnionFind::new(rows * cols);
+        let stride = cols;
+        for (r, row) in self.grid.iter_rows().enumerate() {
+            for (c, &tile) in row.iter().enumerate() {
+                let ix = r * stride + c;
+                if tile == Tile::BrokenTrace {
+                    queue.push((r, c));
+                    continue;
+                }
+                if r > 0
+                    && tile.blocks_from(Direction::North) == Some(false)
+                    && grid[(r, c - 1)].blocks_from(Direction::South) == Some(false)
+                {
+                    groups.union(ix - stride, ix);
+                }
+                if c > 0
+                    && tile.blocks_from(Direction::West) == Some(false)
+                    && grid[(r, c - 1)].blocks_from(Direction::East) == Some(false)
+                {
+                    groups.union(ix - 1, ix);
+                }
+            }
+        }
+        let right = cols - 1;
+        let bottom = rows - 1;
+        while let Some((r, c)) = queue.pop() {
+            let ix = r * stride + c;
+            if grid[(r, c)] != Tile::BrokenTrace {
+                continue;
+            }
+            if let Some(placed) = Self::try_place_tile(&grid, (r, c)) {
+                grid[(r, c)] = placed;
+                if r > 0 {
+                    if grid[(r - 1, c)] == Tile::BrokenTrace {
+                        queue.push((r - 1, c));
+                    } else if placed.blocks_from(Direction::North) == Some(false) {
+                        groups.union(ix - stride, ix);
+                    }
+                }
+                if c > 0 {
+                    if grid[(r, c - 1)] == Tile::BrokenTrace {
+                        queue.push((r, c - 1));
+                    } else if placed.blocks_from(Direction::West) == Some(false) {
+                        groups.union(ix - 1, ix);
+                    }
+                }
+                if r < bottom {
+                    if grid[(r + 1, c)] == Tile::BrokenTrace {
+                        queue.push((r + 1, c));
+                    } else if placed.blocks_from(Direction::South) == Some(false) {
+                        groups.union(ix, ix + 1);
+                    }
+                }
+                if c < right {
+                    if grid[(r, c + 1)] == Tile::BrokenTrace {
+                        queue.push((r, c + 1));
+                    } else if placed.blocks_from(Direction::East) == Some(false) {
+                        groups.union(ix, ix + 1);
+                    }
+                }
+            }
+        }
+        Ok(Self::grid_cost(&grid))
     }
 }
 
