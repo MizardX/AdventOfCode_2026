@@ -59,23 +59,46 @@ impl<T> PartialEq for State<T> {
     }
 }
 
-pub fn astar<N, Q, F, I, H>(start: N, is_goal: Q, mut get_neighbors: F, mut heuristic: H) -> Option<u64>
+pub fn astar<N, FG, FN, FNI, FH>(
+    start: N,
+    is_goal: FG,
+    get_neighbors: FN,
+    heuristic: FH,
+) -> Option<u64>
 where
     N: Eq + Hash + Clone,
-    Q: Fn(&N) -> bool,
-    F: FnMut(&N) -> I,
-    I: IntoIterator<Item = N>,
-    H: FnMut(&N) -> u64,
+    FG: Fn(&N) -> bool,
+    FN: FnMut(&N) -> FNI,
+    FNI: IntoIterator<Item = (N, u64)>,
+    FH: FnMut(&N) -> u64,
+{
+    astar_multiple(&[start], is_goal, get_neighbors, heuristic)
+}
+
+pub fn astar_multiple<N, FG, FN, FNI, FH>(
+    starts: &[N],
+    is_goal: FG,
+    mut get_neighbors: FN,
+    mut heuristic: FH,
+) -> Option<u64>
+where
+    N: Eq + Hash + Clone,
+    FG: Fn(&N) -> bool,
+    FN: FnMut(&N) -> FNI,
+    FNI: IntoIterator<Item = (N, u64)>,
+    FH: FnMut(&N) -> u64,
 {
     let mut open_set = BinaryHeap::new();
     let mut g_scores: HashMap<N, u64> = HashMap::new();
 
-    g_scores.insert(start.clone(), 0);
-    open_set.push(Reverse(State {
-        f_score: heuristic(&start),
-        g_score: 0,
-        position: start,
-    }));
+    for start in starts {
+        g_scores.insert(start.clone(), 0);
+        open_set.push(Reverse(State {
+            f_score: heuristic(&start.clone()),
+            g_score: 0,
+            position: start.clone(),
+        }));
+    }
 
     while let Some(Reverse(current)) = open_set.pop() {
         if is_goal(&current.position) {
@@ -87,9 +110,9 @@ where
         }
 
         // Only passable neighbors are returned by the callback
-        for next in get_neighbors(&current.position) {
-            let tentative_g = current.g_score + 1;
-            if tentative_g < *g_scores.get(&next).unwrap_or(&u64::MAX) {
+        for (next, cost) in get_neighbors(&current.position) {
+            let tentative_g = current.g_score + cost;
+            if g_scores.get(&next).is_none_or(|&g| tentative_g < g) {
                 g_scores.insert(next.clone(), tentative_g);
                 open_set.push(Reverse(State {
                     f_score: tentative_g + heuristic(&next),

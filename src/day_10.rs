@@ -112,7 +112,7 @@ impl Input {
             }
             let grid_result = Self::group_path_length(grid, &robots)
                 .ok_or_else(|| "Could not find path".to_string())?;
-            product *= grid_result as u64;
+            product *= grid_result;
         }
         Ok(product)
     }
@@ -132,10 +132,13 @@ impl Input {
                 [(-1_isize, 0_isize), (0, -1), (1, 0), (0, 1)]
                     .into_iter()
                     .map(|(dr, dc)| {
-                        robots
-                            .iter()
-                            .map(|&(r, c)| step((r, c), (dr, dc), grid).unwrap_or((r, c)))
-                            .collect::<Vec<_>>()
+                        (
+                            robots
+                                .iter()
+                                .map(|&(r, c)| step((r, c), (dr, dc), grid).unwrap_or((r, c)))
+                                .collect::<Vec<_>>(),
+                            1,
+                        )
                     })
                     .collect::<Vec<_>>()
             },
