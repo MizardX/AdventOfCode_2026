@@ -23,12 +23,25 @@ enum Direction {
 }
 
 impl Direction {
+    const fn all() -> [Self; 4] {
+        [Self::North, Self::East, Self::South, Self::West]
+    }
+
     fn reverse(self) -> Self {
         match self {
             Self::North => Self::South,
             Self::East => Self::West,
             Self::South => Self::North,
             Self::West => Self::East,
+        }
+    }
+
+    fn to_position(self, coord: u64, size: u64) -> (u64, u64) {
+        match self {
+            Self::North => (0, coord),
+            Self::East => (coord, size - 1),
+            Self::South => (size - 1, coord),
+            Self::West => (coord, 0),
         }
     }
 }
@@ -138,22 +151,77 @@ impl Input {
         //   access points.
         // let mut cache = HashMap::new();
         let size = self.rooms[0].mundane.rows() as u64;
+        let middle = size.div_ceil(2);
         let total_size = size.pow(8);
-        let mut min_dist: Option<u64> = None;
-        for y1 in 0..total_size {
-            if let None | Some(Tile::Wall) = self.get_tile(b'T', 8, (y1, 0)) {
-                continue;
+        let mut distances = HashMap::new();
+        let mut entrances = HashMap::<(u8, u8), Vec<(Direction, u64)>>::new();
+        // mundane
+        for room in &self.rooms {
+            let room_entr = Direction::all().map(|d| (d, middle));
+            for (i, &entrance1) in room_entr.iter().enumerate() {
+                entrances
+                    .entry((room.label, 0_u8))
+                    .or_default()
+                    .push(entrance1);
+                let start = entrance1.0.to_position(entrance1.1, size);
+                for &entrance2 in &room_entr[i + 1..] {
+                    let goal = entrance2.0.to_position(entrance2.1, size);
+                    let dist = astar(
+                        start,
+                        |&pos| pos == goal,
+                        |&(r, c)| {
+                            [(0, 1), (1, 0), (0, -1), (-1, 0)]
+                                .into_iter()
+                                .filter_map(|(dr, dc)| {
+                                    let r1 = r.checked_add_signed(dr)?;
+                                    let c1 = c.checked_add_signed(dc)?;
+                                    if r1 >= size || c1 >= size {
+                                        return None;
+                                    }
+                                    (room.mundane[(r1 as usize, c1 as usize)] == Tile::Space)
+                                        .then_some(((r1, c1), 1))
+                                })
+                                .collect::<Vec<_>>()
+                        },
+                        |&(r, c)| r.abs_diff(goal.0) + c.abs_diff(goal.1),
+                    )
+                    .map(|d| d + 1);
+                    distances.insert((room.label, 0_u8, entrance1, entrance2), dist);
+                    distances.insert((room.label, 0_u8, entrance2, entrance1), dist);
+                }
             }
-
-            // astar(
-            //     (y1, 0, Direction::West),
-            //     |&(_, c, _)| c == total_size - 1,
-            //     |&(r, c, dir)| todo!(),
-            //     |_| todo!(),
-            // );
-            todo!()
         }
-        min_dist
+        for level in 1..=8 {
+            let full_size = size.pow(level as u32 + 1);
+            for room in &self.rooms {
+                let mut new_entrances = Vec::new();
+                for dir in Direction::all() {
+                    for subroom in 0..size {
+                        let subroom_pos = dir.to_position(subroom, size);
+                        let subroom_lbl =
+                            room.recursive[(subroom_pos.0 as usize, subroom_pos.1 as usize)].0;
+                        let subroom_ix = self.label_to_index[subroom_lbl as usize];
+                        if let Some(entrs) = entrances.get(&(subroom_lbl, level - 1)) {
+                            for &(d, t) in entrs {
+                                if d == dir {
+                                    new_entrances.push((dir, subroom * size + t));
+                                }
+                            }
+                        }
+                    }
+                }
+                let new_entrances = entrances
+                    .entry((room.label, level))
+                    .or_insert(new_entrances)
+                    .as_slice();
+                for (i, entr1) in new_entrances.iter().enumerate() {
+                    for entr2 in &new_entrances[i + 1..] {
+                        
+                    }
+                }
+            }
+        }
+        todo!()
     }
 
     fn get_tile(&self, mut room_lbl: u8, mut level: u8, mut pos: (u64, u64)) -> Option<Tile> {
@@ -172,66 +240,6 @@ impl Input {
         let room_index = self.label_to_index[room_lbl as usize];
         let room = &self.rooms[room_index];
         Some(room.mundane[(pos.0 as usize, pos.1 as usize)])
-    }
-
-    fn find_path(
-        &self,
-        room: u8,
-        level: u8,
-        start: (Direction, u64),
-        goal: (Direction, u64),
-        cache: &mut HashMap<(u8, u8, (Direction, u64), (Direction, u64)), Option<u64>>,
-    ) -> Option<u64> {
-        let key = (room, level, start, goal);
-        if let Some(&result) = cache.get(&key) {
-            return result;
-        }
-        let room_index = self.label_to_index[room as usize];
-        let room = &self.rooms[room_index];
-        let tile_rows = room.mundane.rows() as u64;
-        let tile_cols = room.mundane.cols() as u64;
-        if level == 0 {
-            // Mundane level
-            assert_eq!(start.1, tile_rows.div_ceil(2), "Mundane level midpoints");
-            assert_eq!(goal.1, tile_rows.div_ceil(2), "Mundane level midpoints");
-            assert_ne!(start.0, goal.0, "U-turn");
-            let start = match start {
-                (Direction::North, x) => (0, x),
-                (Direction::East, y) => (y, tile_cols - 1),
-                (Direction::South, x) => (tile_rows - 1, x),
-                (Direction::West, y) => (y, 0),
-            };
-            let goal = match goal {
-                (Direction::North, c) => (0, c),
-                (Direction::East, r) => (r, tile_cols - 1),
-                (Direction::South, c) => (tile_rows - 1, c),
-                (Direction::West, r) => (r, 0),
-            };
-            let mut dist = None;
-            astar(
-                start,
-                |&(r, c)| todo!(),
-                |&(r, c)| {
-                    [(-1, 0), (0, -1), (1, 0), (0, 1)]
-                        .into_iter()
-                        .filter_map(|(dr, dc)| {
-                            let r1 = r.checked_add_signed(dr)?;
-                            let c1 = c.checked_add_signed(dc)?;
-                            if r1 >= tile_rows || c1 >= tile_cols {
-                                return None;
-                            }
-                            if room.mundane[(r1 as usize, c1 as usize)] == Tile::Wall {
-                                return None;
-                            }
-                            Some((r1, c1))
-                        })
-                        .collect::<Vec<_>>()
-                },
-                |&(r1, c1)| r1.abs_diff(goal.0) + c1.abs_diff(goal.1),
-            );
-            cache.insert(key, dist);
-        }
-        todo!()
     }
 }
 
