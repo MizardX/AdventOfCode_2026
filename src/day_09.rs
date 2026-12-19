@@ -92,17 +92,14 @@ impl TryFrom<u8> for Tile {
 impl std::fmt::Display for Tile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Obstruction => write!(f, "#"),
-            Self::BrokenTrace => write!(f, "."),
-            Self::Obstruction => write!(f, "#"),
-            Self::BrokenTrace => write!(f, "."),
-            Self::Vertical => write!(f, "|"),
-            Self::Horizontal => write!(f, "-"),
-            Self::CornerBelowRight => write!(f, "F"),
-            Self::CornerBelowLeft => write!(f, "7"),
-            Self::CornerAboveRight => write!(f, "L"),
-            Self::CornerAboveLeft => write!(f, "J"),
-            _ => write!(f, "?"),
+            Self::Obstruction => write!(f, "■"),
+            Self::BrokenTrace => write!(f, "◦"),
+            Self::Vertical => write!(f, "║"),
+            Self::Horizontal => write!(f, "═"),
+            Self::CornerBelowRight => write!(f, "╔"),
+            Self::CornerBelowLeft => write!(f, "╗"),
+            Self::CornerAboveRight => write!(f, "╚"),
+            Self::CornerAboveLeft => write!(f, "╝"),
         }
     }
 }
@@ -145,6 +142,7 @@ impl Input {
                 }
             }
         }
+        println!("{grid}");
         Ok(Self::grid_cost(&grid))
     }
 
