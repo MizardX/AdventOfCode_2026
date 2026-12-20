@@ -15,14 +15,20 @@ pub enum ParseError {
 
 #[derive(Debug, Clone, Copy)]
 enum Instruction {
-    Add(i64, Option<Condition>),
-    Sub(i64, Option<Condition>),
+    AccPlusVal(i64, Option<Condition>),
+    ValMinusAcc(i64, Option<Condition>),
 }
 
 impl Instruction {
+    fn cond(self) -> Option<Condition> {
+        match self {
+            Self::AccPlusVal(_, cond) | Self::ValMinusAcc(_, cond) => cond,
+        }
+    }
+
     fn execute(self, acc: i64) -> i64 {
         match self {
-            Instruction::Add(value, condition) => {
+            Instruction::AccPlusVal(value, condition) => {
                 if let Some(cond) = condition
                     && !cond.evaluate(acc)
                 {
@@ -30,7 +36,7 @@ impl Instruction {
                 }
                 acc + value
             }
-            Instruction::Sub(value, condition) => {
+            Instruction::ValMinusAcc(value, condition) => {
                 if let Some(cond) = condition
                     && !cond.evaluate(acc)
                 {
@@ -41,28 +47,51 @@ impl Instruction {
         }
     }
 
-    fn reverse_execute(self, acc_after: i64) -> [Option<i64>; 2] {
-        match self {
-            Instruction::Add(value, cond) => {
-                if let Some(cond) = cond {
-                    let acc_before = acc_after - value;
-                    [
-                        cond.evaluate(acc_before).then_some(acc_before),
-                        (!cond.evaluate(acc_after)).then_some(acc_after),
-                    ]
-                } else {
-                    [Some(acc_after - value), None]
-                }
+    fn reverse_execute(self, acc_after_range: AccRange) -> [Option<AccRange>; 2] {
+        let acc_before_range = match self {
+            Instruction::AccPlusVal(value, _) => {
+                AccRange::new(acc_after_range.start - value, acc_after_range.end - value)
             }
-            Instruction::Sub(value, cond) => {
-                if let Some(cond) = cond {
-                    let acc_before = value - acc_after;
-                    [
-                        cond.evaluate(acc_before).then_some(acc_before),
-                        (!cond.evaluate(acc_after)).then_some(acc_after),
-                    ]
+            Instruction::ValMinusAcc(value, _) => {
+                // Reverse range and +1 for flipped inclusive/exclusive bounds
+                AccRange::new(
+                    value - acc_after_range.end + 1,
+                    value - acc_after_range.start + 1,
+                )
+            }
+        };
+        // Which before range would match the condition and be shifted into acc_after_range?
+        // No condition, means always shifted.
+        let shifted_before_range = match self.cond() {
+            None => Some(acc_before_range),
+            Some(cond) => match cond.evaluate_range(acc_before_range) {
+                MatchingRange::Miss => None,
+                MatchingRange::Prefix(s, e)
+                | MatchingRange::Suffix(s, e)
+                | MatchingRange::Full(s, e) => Some(AccRange::new(s, e)),
+            },
+        };
+        // Which before range would not match the condition and already be included in acc_after_range?
+        // No condition, means never not shifted.
+        let unshifted_before_range = match self.cond() {
+            None => None,
+            Some(cond) => match cond.evaluate_range(acc_after_range) {
+                MatchingRange::Miss => Some(acc_after_range),
+                MatchingRange::Prefix(_, e) => Some(AccRange::new(e, acc_after_range.end)),
+                MatchingRange::Suffix(s, _) => Some(AccRange::new(acc_after_range.start, s)),
+                MatchingRange::Full(..) => None,
+            },
+        };
+        // Do they overlap?
+        match (shifted_before_range, unshifted_before_range) {
+            (None, None) => [None; 2],
+            (Some(a), None) | (None, Some(a)) => [Some(a), None],
+            (Some(a), Some(b)) => {
+                if a.start > b.end || b.start > a.end {
+                    [Some(a), Some(b)]
                 } else {
-                    [Some(value - acc_after), None]
+                    let combined = AccRange::new(a.start.min(b.start), a.end.max(b.end));
+                    [Some(combined), None]
                 }
             }
         }
@@ -80,9 +109,9 @@ impl FromStr for Instruction {
             (rest, None)
         };
         if let Some(right) = expr.strip_prefix("acc + ") {
-            Ok(Instruction::Add(right.parse()?, condition))
+            Ok(Instruction::AccPlusVal(right.parse()?, condition))
         } else if let Some(left) = expr.strip_suffix(" - acc") {
-            Ok(Instruction::Sub(left.parse()?, condition))
+            Ok(Instruction::ValMinusAcc(left.parse()?, condition))
         } else {
             Err(ParseError::SyntaxError)
         }
@@ -92,21 +121,37 @@ impl FromStr for Instruction {
 impl std::fmt::Display for Instruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Instruction::Add(value, condition) => {
+            Instruction::AccPlusVal(value, condition) => {
                 if let Some(cond) = condition {
-                    write!(f, "acc = acc + {} if {}", value, cond)
+                    write!(f, "acc = acc + {value} if {cond}")
                 } else {
-                    write!(f, "acc = acc + {}", value)
+                    write!(f, "acc = acc + {value}")
                 }
             }
-            Instruction::Sub(value, condition) => {
+            Instruction::ValMinusAcc(value, condition) => {
                 if let Some(cond) = condition {
-                    write!(f, "acc = {} - acc if {}", value, cond)
+                    write!(f, "acc = {value} - acc if {cond}")
                 } else {
-                    write!(f, "acc = {} - acc", value)
+                    write!(f, "acc = {value} - acc")
                 }
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct AccRange {
+    start: i64,
+    end: i64,
+}
+
+impl AccRange {
+    const fn new(start: i64, end: i64) -> Self {
+        Self { start, end }
+    }
+
+    const fn count(self) -> i64 {
+        self.end - self.start
     }
 }
 
@@ -123,6 +168,37 @@ impl Condition {
             Condition::GreaterThan(value) => acc > value,
         }
     }
+
+    fn evaluate_range(self, acc: AccRange) -> MatchingRange {
+        match self {
+            Self::LessThan(val) => {
+                if acc.end <= val {
+                    MatchingRange::Full(acc.start, acc.end)
+                } else if acc.start < val {
+                    MatchingRange::Prefix(acc.start, val)
+                } else {
+                    MatchingRange::Miss
+                }
+            }
+            Self::GreaterThan(val) => {
+                if acc.start > val {
+                    MatchingRange::Full(acc.start, acc.end)
+                } else if acc.end > val + 1 {
+                    MatchingRange::Suffix(val + 1, acc.end)
+                } else {
+                    MatchingRange::Miss
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum MatchingRange {
+    Miss,
+    Prefix(i64, i64),
+    Suffix(i64, i64),
+    Full(i64, i64),
 }
 
 impl FromStr for Condition {
@@ -142,8 +218,8 @@ impl FromStr for Condition {
 impl std::fmt::Display for Condition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Condition::LessThan(value) => write!(f, "acc < {}", value),
-            Condition::GreaterThan(value) => write!(f, "acc > {}", value),
+            Condition::LessThan(value) => write!(f, "acc < {value}"),
+            Condition::GreaterThan(value) => write!(f, "acc > {value}"),
         }
     }
 }
@@ -154,7 +230,7 @@ pub struct Input {
 }
 
 impl Input {
-    pub fn execute(&self, acc: i64) -> i64 {
+    fn execute(&self, acc: i64) -> i64 {
         let mut result = acc;
         for instruction in &self.instructions {
             result = instruction.execute(result);
@@ -162,18 +238,24 @@ impl Input {
         result
     }
 
-    pub fn reverse_execute(&self, acc: i64) -> Vec<i64> {
-        let mut results = vec![acc];
+    fn reverse_execute(&self, acc: i64) -> Vec<AccRange> {
+        let mut results = vec![AccRange::new(acc, acc + 1)];
         let mut new_results = Vec::new();
-        println!("{results:?}");
         for instruction in self.instructions.iter().rev() {
             for &res in &results {
-                new_results.extend(instruction.reverse_execute(res).into_iter().flatten());
+                let ans = instruction.reverse_execute(res);
+                new_results.extend(ans.into_iter().flatten());
             }
             new_results.sort_unstable();
-            new_results.dedup();
+            new_results.dedup_by(|curr, prev| {
+                if curr.start <= prev.end {
+                    prev.end = prev.end.max(curr.end);
+                    true
+                } else {
+                    false
+                }
+            });
             (results, new_results) = (new_results, results);
-            println!("{results:?}");
             new_results.clear();
         }
         results
@@ -197,7 +279,7 @@ impl Day for Solution {
     type Input = Input;
     type ParseError = ParseError;
     type Answer1 = i64;
-    type Answer2 = usize;
+    type Answer2 = i64;
 
     fn parse_input(input: String) -> Result<Self::Input, Self::ParseError> {
         input.parse()
@@ -208,7 +290,11 @@ impl Day for Solution {
     }
 
     fn part_two(input: &Self::Input) -> Result<Self::Answer2, String> {
-        Ok(input.reverse_execute(2026).len())
+        Ok(input
+            .reverse_execute(2026)
+            .into_iter()
+            .map(AccRange::count)
+            .sum())
     }
 }
 
