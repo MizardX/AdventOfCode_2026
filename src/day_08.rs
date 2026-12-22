@@ -103,6 +103,8 @@ impl Day for Solution {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use super::*;
 
     const EXAMPLE: &str = "Seed: abcde\nPassword start: 60\nPassword length: 8";
@@ -127,5 +129,39 @@ mod tests {
         let parsed = Solution::parse_input(EXAMPLE.to_string()).unwrap();
         let result = Solution::part_two(&parsed).unwrap();
         assert_eq!(result, "edebcaac");
+    }
+
+    #[test]
+    #[ignore = "benchmark"]
+    fn test_benchmark_1() {
+        let parsed = Solution::parse_input(EXAMPLE.to_string()).unwrap();
+        const WARMUP: u32 = 10_000_000;
+        const REPEAT: u32 = 10_000_000;
+        for _ in 0..WARMUP {
+            _ = std::hint::black_box(Solution::part_one(&parsed));
+        }
+        let start = Instant::now();
+        for _ in 0..REPEAT {
+            _ = std::hint::black_box(Solution::part_one(&parsed));
+        }
+        let elapsed: std::time::Duration = start.elapsed() / REPEAT;
+        println!("{elapsed:?}")
+    }
+
+    #[test]
+    #[ignore = "benchmark"]
+    fn test_benchmark_2() {
+        let parsed = Solution::parse_input(EXAMPLE.to_string()).unwrap();
+        const WARMUP: u32 = 10_000_000;
+        const REPEAT: u32 = 10_000_000;
+        for _ in 0..WARMUP {
+            _ = std::hint::black_box(Solution::part_one(&parsed));
+        }
+        let start = Instant::now();
+        for _ in 0..REPEAT {
+            _ = std::hint::black_box(Solution::part_one(&parsed));
+        }
+        let elapsed = start.elapsed() / REPEAT;
+        println!("{elapsed:?}")
     }
 }
