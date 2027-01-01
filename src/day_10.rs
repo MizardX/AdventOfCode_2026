@@ -101,12 +101,9 @@ impl Input {
             for (r, row) in grid.iter_rows().enumerate() {
                 for (c, &tile) in row.iter().enumerate() {
                     if let Tile::Robot = tile {
-                        robots.push((
-                            (r, c),
-                            Self::solo_path_length(grid, (r, c))
-                                .ok_or_else(|| "Could not find path".to_string())?
-                                .1,
-                        ));
+                        let (_, goal) = Self::solo_path_length(grid, (r, c))
+                            .ok_or_else(|| "Could not find path".to_string())?;
+                        robots.push(((r, c), goal));
                     }
                 }
             }
@@ -127,9 +124,9 @@ impl Input {
         let goals = robots.iter().map(|&(_, goal)| goal).collect::<Vec<_>>();
         astar(
             robots.iter().map(|&(start, _)| start).collect::<Vec<_>>(),
-            |robots| robots.iter().all(|&(r, c)| grid[(r, c)] == Tile::Shelter),
+            |robots| robots == &goals,
             |robots| {
-                [(-1_isize, 0_isize), (0, -1), (1, 0), (0, 1)]
+                [(-1, 0), (0, -1), (1, 0), (0, 1)]
                     .into_iter()
                     .map(|(dr, dc)| {
                         (
@@ -148,7 +145,7 @@ impl Input {
                     .zip(goals.iter())
                     .map(|(&r, &g)| r.0.abs_diff(g.0) + r.1.abs_diff(g.1))
                     .max()
-                    .unwrap() as u64
+                    .unwrap_or(0) as u64
             },
         )
     }
