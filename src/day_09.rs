@@ -104,6 +104,12 @@ impl std::fmt::Display for Tile {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct TileOpenings {
+    right: Option<bool>,
+    down: Option<bool>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Input {
     grid: Grid<Tile>,
@@ -202,74 +208,197 @@ impl Input {
         )
     }
 
-    fn advanced_repair(&self) -> Result<usize, String> {
-        let mut grid = self.grid.clone();
-        let mut queue = Vec::new();
-        let rows = grid.rows();
-        let cols = grid.cols();
-        let mut groups = UnionFind::new(rows * cols);
-        let stride = cols;
+    fn to_openings(&self) -> Grid<TileOpenings> {
+        let mut openings = Grid::<TileOpenings>::new(self.grid.cols(), self.grid.rows());
+        let right = self.grid.cols() - 1;
+        let bottom = self.grid.rows() - 1;
+        for r in 0..=bottom {
+            openings[(r, right)].right = Some(false);
+        }
+        for c in 0..=right {
+            openings[(bottom, c)].down = Some(false);
+        }
         for (r, row) in self.grid.iter_rows().enumerate() {
             for (c, &tile) in row.iter().enumerate() {
-                let ix = r * stride + c;
-                if tile == Tile::BrokenTrace {
-                    queue.push((r, c));
-                    continue;
-                }
-                if r > 0
-                    && tile.blocks_from(Direction::North) == Some(false)
-                    && grid[(r, c - 1)].blocks_from(Direction::South) == Some(false)
-                {
-                    groups.union(ix - stride, ix);
-                }
-                if c > 0
-                    && tile.blocks_from(Direction::West) == Some(false)
-                    && grid[(r, c - 1)].blocks_from(Direction::East) == Some(false)
-                {
-                    groups.union(ix - 1, ix);
-                }
-            }
-        }
-        let right = cols - 1;
-        let bottom = rows - 1;
-        while let Some((r, c)) = queue.pop() {
-            let ix = r * stride + c;
-            if grid[(r, c)] != Tile::BrokenTrace {
-                continue;
-            }
-            if let Some(placed) = Self::try_place_tile(&grid, (r, c)) {
-                grid[(r, c)] = placed;
                 if r > 0 {
-                    if grid[(r - 1, c)] == Tile::BrokenTrace {
-                        queue.push((r - 1, c));
-                    } else if placed.blocks_from(Direction::North) == Some(false) {
-                        groups.union(ix - stride, ix);
+                    match tile.blocks_from(Direction::North) {
+                        Some(true) => openings[(r - 1, c)].down = Some(false),
+                        Some(false) => openings[(r - 1, c)].down = Some(true),
+                        _ => (),
                     }
                 }
                 if c > 0 {
-                    if grid[(r, c - 1)] == Tile::BrokenTrace {
-                        queue.push((r, c - 1));
-                    } else if placed.blocks_from(Direction::West) == Some(false) {
-                        groups.union(ix - 1, ix);
+                    match tile.blocks_from(Direction::West) {
+                        Some(true) => openings[(r, c - 1)].right = Some(false),
+                        Some(false) => openings[(r, c - 1)].right = Some(true),
+                        _ => (),
                     }
                 }
-                if r < bottom {
-                    if grid[(r + 1, c)] == Tile::BrokenTrace {
-                        queue.push((r + 1, c));
-                    } else if placed.blocks_from(Direction::South) == Some(false) {
-                        groups.union(ix, ix + 1);
-                    }
+                match tile.blocks_from(Direction::South) {
+                    Some(true) => openings[(r, c)].down = Some(false),
+                    Some(false) => openings[(r, c)].down = Some(true),
+                    _ => (),
                 }
-                if c < right {
-                    if grid[(r, c + 1)] == Tile::BrokenTrace {
-                        queue.push((r, c + 1));
-                    } else if placed.blocks_from(Direction::East) == Some(false) {
-                        groups.union(ix, ix + 1);
-                    }
+                match tile.blocks_from(Direction::East) {
+                    Some(true) => openings[(r, c)].right = Some(false),
+                    Some(false) => openings[(r, c)].right = Some(true),
+                    _ => (),
                 }
             }
         }
-        Ok(Self::grid_cost(&grid))
+        openings
+    }
+
+    fn reduce_openings(openings: &mut Grid<TileOpenings>) -> bool {
+        let right = openings.cols() - 1;
+        let bottom = openings.rows() - 1;
+        let mut any_change_corner = false;
+        let mut any_change_edge = false;
+        let mut any_change_middle = false;
+        let mut resolve_corner = |x: Option<bool>, y: Option<bool>| -> (Option<bool>, Option<bool>) {
+            match (x, y) {
+                keep @ (Some(_), Some(_)) => keep,
+                (Some(false), _) | (_, Some(false)) => {
+                    any_change_corner = true;
+                    (Some(false), Some(false))
+                }
+                _ => {
+                    any_change_corner = true;
+                    (Some(true), Some(true))
+                }
+            }
+        };
+        let mut resolve_edge = |x: Option<bool>,
+                            y: Option<bool>,
+                            z: Option<bool>|
+         -> (Option<bool>, Option<bool>, Option<bool>) {
+            match (x, y, z) {
+                keep @ (Some(_), Some(_), Some(_)) => keep,
+                (Some(true), Some(true), _) | (_, _, Some(false)) => {
+                    any_change_edge = true;
+                    (Some(true), Some(true), Some(false))
+                }
+                (Some(true), _, Some(true)) | (_, Some(false), _) => {
+                    any_change_edge = true;
+                    (Some(true), Some(false), Some(true))
+                }
+                (Some(true), Some(true), _) | (Some(false), _, _) => {
+                    any_change_edge = true;
+                    (Some(false), Some(true), Some(true))
+                }
+                keep => keep,
+            }
+        };
+        let mut resolve_middle = |x: Option<bool>,
+                              y: Option<bool>,
+                              z: Option<bool>,
+                              w: Option<bool>|
+         -> (Option<bool>, Option<bool>, Option<bool>, Option<bool>) {
+            match (x, y, z, w) {
+                keep @ (Some(_), Some(_), Some(_), Some(_)) => keep,
+                (Some(true), Some(true), _, _) | (_, _, Some(false), Some(false)) => {
+                    any_change_middle = true;
+                    (Some(true), Some(true), Some(false), Some(false))
+                }
+                (Some(true), _, Some(true), _) | (_, Some(false), _, Some(false)) => {
+                    any_change_middle = true;
+                    (Some(true), Some(false), Some(true), Some(false))
+                }
+                (Some(true), _, _, Some(true)) | (_, Some(false), Some(false), _) => {
+                    any_change_middle = true;
+                    (Some(true), Some(false), Some(false), Some(true))
+                }
+                (_, Some(true), Some(true), _) | (Some(false), _, _, Some(false)) => {
+                    any_change_middle = true;
+                    (Some(false), Some(true), Some(true), Some(false))
+                }
+                (_, Some(true), _, Some(true)) | (Some(false), _, Some(false), _) => {
+                    any_change_middle = true;
+                    (Some(false), Some(true), Some(false), Some(true))
+                }
+                (_, _, Some(true), Some(true)) | (Some(false), Some(false), _, _) => {
+                    any_change_middle = true;
+                    (Some(false), Some(false), Some(true), Some(true))
+                }
+                keep => keep,
+            }
+        };
+        (openings[(0, 0)].right, openings[(0, 0)].down) =
+            resolve_corner(openings[(0, 0)].down, openings[(0, 0)].right);
+        for c in 1..right {
+            (
+                openings[(0, c - 1)].right,
+                openings[(0, c)].down,
+                openings[(0, c)].right,
+            ) = resolve_edge(
+                openings[(0, c - 1)].right,
+                openings[(0, c)].down,
+                openings[(0, c)].right,
+            );
+        }
+        (openings[(0, right - 1)].right, openings[(0, right)].down) =
+            resolve_corner(openings[(0, right - 1)].right, openings[(0, right)].down);
+        for r in 1..bottom {
+            (
+                openings[(r - 1, 0)].down,
+                openings[(r, 0)].right,
+                openings[(r, 0)].down,
+            ) = resolve_edge(
+                openings[(r - 1, 0)].down,
+                openings[(r, 0)].right,
+                openings[(r, 0)].down,
+            );
+            for c in 1..right {
+                (
+                    openings[(r - 1, c)].down,
+                    openings[(r, c - 1)].right,
+                    openings[(r, c)].right,
+                    openings[(r, c)].down,
+                ) = resolve_middle(
+                    openings[(r - 1, c)].down,
+                    openings[(r, c - 1)].right,
+                    openings[(r, c)].right,
+                    openings[(r, c)].down,
+                );
+            }
+            (
+                openings[(r - 1, right)].down,
+                openings[(r, right - 1)].right,
+                openings[(r, right)].down,
+            ) = resolve_edge(
+                openings[(r - 1, right)].down,
+                openings[(r, right - 1)].right,
+                openings[(r, right)].down,
+            );
+        }
+        (openings[(bottom, 0)].right, openings[(bottom - 1, 0)].down) =
+            resolve_corner(openings[(bottom, 0)].down, openings[(bottom - 1, 0)].right);
+        for c in 1..right {
+            (
+                openings[(bottom, c - 1)].right,
+                openings[(bottom - 1, c)].down,
+                openings[(bottom, c)].right,
+            ) = resolve_edge(
+                openings[(bottom, c - 1)].right,
+                openings[(bottom - 1, c)].down,
+                openings[(bottom, c)].right,
+            );
+        }
+        (
+            openings[(bottom, right - 1)].right,
+            openings[(bottom - 1, right)].down,
+        ) = resolve_corner(
+            openings[(bottom, right - 1)].right,
+            openings[(bottom - 1, right)].down,
+        );
+        any_change_corner || any_change_edge || any_change_middle
+    }
+
+    fn advanced_repair(&self) -> Result<usize, String> {
+        let mut openings = self.to_openings();
+        while Self::reduce_openings(&mut openings) {}
+        
+        todo!()
     }
 }
 
