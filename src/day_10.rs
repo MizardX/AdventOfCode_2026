@@ -97,6 +97,7 @@ impl Input {
         let mut product = 1;
         let mut robots = Vec::new();
         for grid in &self.grids {
+            let mut distance_field = Grid::new(grid.cols(), grid.rows());
             robots.clear();
             for (r, row) in grid.iter_rows().enumerate() {
                 for (c, &tile) in row.iter().enumerate() {
@@ -104,17 +105,41 @@ impl Input {
                         let (_, goal) = Self::solo_path_length(grid, (r, c))
                             .ok_or_else(|| "Could not find path".to_string())?;
                         robots.push(((r, c), goal));
+                        let rows = grid.rows();
+                        let cols = grid.cols();
+                        bfs(
+                            goal,
+                            |&(r, c)| {
+                                [
+                                    (r > 0, r.saturating_sub(1), c),
+                                    (c > 0, r, c.saturating_sub(1)),
+                                    (r + 1 < rows, r + 1, c),
+                                    (c + 1 < cols, r, c + 1),
+                                ]
+                                .into_iter()
+                                .filter_map(|(check, r1, c1)| {
+                                    (check && grid[(r1, c1)].is_passable()).then_some((r1, c1))
+                                })
+                            },
+                            |&(r, c), dist| {
+                                distance_field[(r, c)] = dist;
+                            },
+                        )
                     }
                 }
             }
-            let grid_result = Self::group_path_length(grid, &robots)
+            let grid_result = Self::group_path_length(grid, &robots, &distance_field)
                 .ok_or_else(|| "Could not find path".to_string())?;
             product *= grid_result;
         }
         Ok(product)
     }
 
-    fn group_path_length(grid: &Grid<Tile>, robots: &[(Pos, Pos)]) -> Option<u64> {
+    fn group_path_length(
+        grid: &Grid<Tile>,
+        robots: &[(Pos, Pos)],
+        distance_field: &Grid<u32>,
+    ) -> Option<u64> {
         fn step((r, c): Pos, (dr, dc): Delta, grid: &Grid<Tile>) -> Option<Pos> {
             let r1 = r.checked_add_signed(dr)?;
             let c1 = c.checked_add_signed(dc)?;
@@ -142,8 +167,7 @@ impl Input {
             |robots| {
                 robots
                     .iter()
-                    .zip(goals.iter())
-                    .map(|(&r, &g)| r.0.abs_diff(g.0) + r.1.abs_diff(g.1))
+                    .map(|&pos| distance_field[pos])
                     .max()
                     .unwrap_or(0) as u64
             },
